@@ -23,18 +23,40 @@ export const useSimStore = create((set, get) => ({
 	acceleration: 0,
 	time: 0,
 	playing: false,
+	// Anchor values at t=0 for graphs
+	initialX: 0,
+	initialV: 0,
+	initialA: 0,
 	// History for plotting
 	history: [
 		{ t: 0, x: 0, v: 0, a: 0 },
 	],
 
 	// Controls
-	setPosition: (position) => set({ position }),
-	setVelocity: (velocity) => set({ velocity }),
-	setAcceleration: (acceleration) => set({ acceleration }),
+	setPosition: (position) => set((state) => {
+		if (state.time === 0) {
+			const nextHistory0 = { ...state.history[0], x: position };
+			return { position, initialX: position, history: [ nextHistory0, ...state.history.slice(1) ] };
+		}
+		return { position };
+	}),
+	setVelocity: (velocity) => set((state) => {
+		if (state.time === 0) {
+			const nextHistory0 = { ...state.history[0], v: velocity };
+			return { velocity, initialV: velocity, history: [ nextHistory0, ...state.history.slice(1) ] };
+		}
+		return { velocity };
+	}),
+	setAcceleration: (acceleration) => set((state) => {
+		if (state.time === 0) {
+			const nextHistory0 = { ...state.history[0], a: acceleration };
+			return { acceleration, initialA: acceleration, history: [ nextHistory0, ...state.history.slice(1) ] };
+		}
+		return { acceleration };
+	}),
 	play: () => set({ playing: true }),
 	pause: () => set({ playing: false }),
-	reset: () => set({ position: 0, prevPosition: 0, velocity: 0, acceleration: 0, time: 0, history: [{ t: 0, x: 0, v: 0, a: 0 }] }),
+	reset: () => set({ position: 0, prevPosition: 0, velocity: 0, acceleration: 0, time: 0, initialX: 0, initialV: 0, initialA: 0, history: [{ t: 0, x: 0, v: 0, a: 0 }] }),
 
 	// Advance the simulation by dt (in seconds)
 	step: (dtSeconds) => set(produce((draft) => {

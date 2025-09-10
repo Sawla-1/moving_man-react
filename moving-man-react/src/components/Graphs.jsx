@@ -29,6 +29,9 @@ export function PositionVelocityAccelerationGraphs() {
 			x: {
 				type: 'linear',
 				ticks: { callback: (value) => fmt(value) },
+				min: 0,
+				beginAtZero: true,
+				bounds: 'ticks',
 				grid: { color: '#eee' },
 				title: { display: false }
 			},
@@ -65,6 +68,14 @@ export function PositionVelocityAccelerationGraphs() {
 						borderColor: '#000',
 						borderWidth: 1.5
 					}
+					,
+					xZero: {
+						type: 'line',
+						xMin: 0,
+						xMax: 0,
+						borderColor: '#000',
+						borderWidth: 1.5
+					}
 				}
 			},
 			zoom: {
@@ -78,7 +89,7 @@ export function PositionVelocityAccelerationGraphs() {
 					mode: 'xy'
 				},
 				limits: {
-					x: { min: 'original', max: 'original' },
+					x: { min: 0, max: 'original' },
 					y: { min: 'original', max: 'original' }
 				}
 			}
@@ -91,17 +102,17 @@ export function PositionVelocityAccelerationGraphs() {
 
 	const dataX = {
 		datasets: [
-			{ label: 'position', data: history.map((d) => ({ x: d.t, y: d.x })), borderColor: '#1976d2', pointRadius: 0 }
+			{ label: 'position', data: [{ x: 0, y: history.length ? history[0].x : 0 }, ...history.map((d) => ({ x: d.t, y: d.x }))], borderColor: '#1976d2', pointRadius: 0 }
 		]
 	};
 	const dataV = {
 		datasets: [
-			{ label: 'velocity', data: history.map((d) => ({ x: d.t, y: d.v })), borderColor: '#d32f2f', pointRadius: 0 }
+			{ label: 'velocity', data: [{ x: 0, y: history.length ? history[0].v : 0 }, ...history.map((d) => ({ x: d.t, y: d.v }))], borderColor: '#d32f2f', pointRadius: 0 }
 		]
 	};
 	const dataA = {
 		datasets: [
-			{ label: 'acceleration', data: history.map((d) => ({ x: d.t, y: d.a })), borderColor: '#2e7d32', pointRadius: 0, stepped: true }
+			{ label: 'acceleration', data: [{ x: 0, y: history.length ? history[0].a : 0 }, ...history.map((d) => ({ x: d.t, y: d.a }))], borderColor: '#2e7d32', pointRadius: 0, stepped: true }
 		]
 	};
 
