@@ -1,5 +1,17 @@
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { Line } from 'react-chartjs-2';
+import {
+	Chart as ChartJS,
+	CategoryScale,
+	LinearScale,
+	PointElement,
+	LineElement,
+	Tooltip as ChartTooltip,
+	Legend as ChartLegend,
+} from 'chart.js';
+import annotationPlugin from 'chartjs-plugin-annotation';
 import useSimStore from '../store/useSimStore';
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ChartTooltip, ChartLegend, annotationPlugin);
 
 export function PositionVelocityAccelerationGraphs() {
 	const history = useSimStore((s) => s.history);
@@ -8,52 +20,93 @@ export function PositionVelocityAccelerationGraphs() {
 		return Number.isFinite(num) ? num.toFixed(2) : n;
 	};
 
-	const TooltipContent = ({ active, payload, label, title }) => {
-		if (!active || !payload || !payload.length) { return null; }
-		return (
-			<div style={{ background: '#ffffff', color: '#111', border: '1px solid #ddd', padding: 8, borderRadius: 6 }}>
-				<div style={{ fontSize: 12, marginBottom: 4 }}>time: {fmt(label)}</div>
-				<div style={{ fontSize: 12 }}>{title}: {fmt(payload[0].value)}</div>
-			</div>
-		);
+	const labels = history.map((d) => d.t);
+
+	const buildOptions = (yLabel, stepped = false) => ({
+		responsive: true,
+		maintainAspectRatio: false,
+		interaction: { mode: 'nearest', intersect: false },
+		scales: {
+			x: {
+				type: 'category',
+				labels,
+				ticks: {
+					callback: (value, index) => fmt(labels[index])
+				},
+				grid: { color: '#eee' },
+				title: { display: false }
+			},
+			y: {
+				type: 'linear',
+				ticks: { callback: (val) => fmt(val) },
+				grid: { color: '#eee' },
+				title: { display: true, text: yLabel }
+			}
+		},
+		plugins: {
+			legend: { display: false },
+			tooltip: {
+				enabled: true,
+				backgroundColor: '#fff',
+				borderColor: '#ddd',
+				borderWidth: 1,
+				callbacks: {
+					label: (ctx) => `${yLabel.split(' ')[0]}: ${fmt(ctx.parsed.y)}`,
+					title: () => '',
+					footer: (items) => `time: ${fmt(items[0].label)}`,
+					labelTextColor: (ctx) => ctx.dataset.borderColor,
+					labelColor: (ctx) => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor })
+				},
+				footerFont: { weight: 'normal' },
+				footerColor: '#000'
+			},
+			annotation: {
+				annotations: {
+					zeroLine: {
+						type: 'line',
+						yMin: 0,
+						yMax: 0,
+						borderColor: '#000',
+						borderWidth: 1.5
+					}
+				}
+			}
+		},
+		elements: {
+			line: { tension: stepped ? 0 : 0.25 },
+			point: { radius: 0, hitRadius: 8, hoverRadius: 5 }
+		}
+	});
+
+	const dataX = {
+		labels,
+		datasets: [
+			{ label: 'position', data: history.map((d) => d.x), borderColor: '#1976d2', pointRadius: 0 }
+		]
 	};
+	const dataV = {
+		labels,
+		datasets: [
+			{ label: 'velocity', data: history.map((d) => d.v), borderColor: '#d32f2f', pointRadius: 0 }
+		]
+	};
+	const dataA = {
+		labels,
+		datasets: [
+			{ label: 'acceleration', data: history.map((d) => d.a), borderColor: '#2e7d32', pointRadius: 0, stepped: true }
+		]
+	};
+
 	return (
 		<div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
 			<div style={{ height: 180, background: '#fff', borderRadius: 8, padding: 8 }}>
-				<ResponsiveContainer width="100%" height="100%">
-					<LineChart data={history} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-						<CartesianGrid strokeDasharray="3 3" />
-						<XAxis dataKey="t" tickFormatter={fmt} />
-						<YAxis yAxisId="x" tickFormatter={fmt} label={{ value: 'x (m)', angle: -90, position: 'insideLeft' }} />
-						<Tooltip content={<TooltipContent title="position" />} />
-						<Legend />
-						<Line yAxisId="x" type="monotone" dataKey="x" stroke="#1976d2" dot={false} name="position" />
-					</LineChart>
-				</ResponsiveContainer>
+				<Line data={dataX} options={buildOptions('x (m)')} />
 			</div>
 			<div style={{ height: 180, background: '#fff', borderRadius: 8, padding: 8 }}>
-				<ResponsiveContainer width="100%" height="100%">
-					<LineChart data={history} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-						<CartesianGrid strokeDasharray="3 3" />
-						<XAxis dataKey="t" tickFormatter={fmt} />
-						<YAxis yAxisId="v" tickFormatter={fmt} label={{ value: 'v (m/s)', angle: -90, position: 'insideLeft' }} />
-						<Tooltip content={<TooltipContent title="velocity" />} />
-						<Legend />
-						<Line yAxisId="v" type="monotone" dataKey="v" stroke="#2e7d32" dot={false} name="velocity" />
-					</LineChart>
-				</ResponsiveContainer>
+				<Line data={dataV} options={buildOptions('v (m/s)')} />
 			</div>
 			<div style={{ height: 180, background: '#fff', borderRadius: 8, padding: 8 }}>
-				<ResponsiveContainer width="100%" height="100%">
-					<LineChart data={history} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-						<CartesianGrid strokeDasharray="3 3" />
-						<XAxis dataKey="t" tickFormatter={fmt} />
-						<YAxis yAxisId="a" tickFormatter={fmt} label={{ value: 'a (m/s^2)', angle: -90, position: 'insideLeft' }} />
-						<Tooltip content={<TooltipContent title="acceleration" />} />
-						<Legend />
-						<Line yAxisId="a" type="stepAfter" dataKey="a" stroke="#d32f2f" dot={false} name="acceleration" />
-					</LineChart>
-				</ResponsiveContainer>
+				<Line data={dataA} options={buildOptions('a (m/s^2)', true)} />
 			</div>
 		</div>
 	);
