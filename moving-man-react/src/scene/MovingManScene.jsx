@@ -1,14 +1,27 @@
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { OrthographicCamera } from '@react-three/drei';
 import { useEffect, useRef } from 'react';
 import useSimStore from '../store/useSimStore';
 
 function ManSprite() {
 	const position = useSimStore((s) => s.position);
-	// Map 1D position to 2D x coordinate; scale scene units to pixels-ish
-	const x = position;
+	const prevPosition = useSimStore((s) => s.prevPosition);
+	const spriteRef = useRef();
+	const accumulatorRef = useRef(0);
+	const FIXED_DT = 1 / 24;
+
+	useFrame((state, delta) => {
+		accumulatorRef.current += delta;
+		let alpha = accumulatorRef.current / FIXED_DT;
+		if (alpha > 1) { alpha = 1; }
+		const x = prevPosition + (position - prevPosition) * alpha;
+		if (spriteRef.current) {
+			spriteRef.current.position.x = x;
+		}
+	});
+
 	return (
-		<sprite scale={[0.8, 1.2, 1]} position={[x, 0, 0]}>
+		<sprite ref={spriteRef} scale={[0.8, 1.2, 1]} position={[position, 0, 0]}>
 			<spriteMaterial attach="material" color="orange" />
 		</sprite>
 	);

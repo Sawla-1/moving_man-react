@@ -18,6 +18,7 @@ function stepState(currentState, dtSeconds) {
 export const useSimStore = create((set, get) => ({
 	// Simulation state
 	position: 0,
+	prevPosition: 0,
 	velocity: 0,
 	acceleration: 0,
 	time: 0,
@@ -33,10 +34,12 @@ export const useSimStore = create((set, get) => ({
 	setAcceleration: (acceleration) => set({ acceleration }),
 	play: () => set({ playing: true }),
 	pause: () => set({ playing: false }),
-	reset: () => set({ position: 0, velocity: 0, acceleration: 0, time: 0, history: [{ t: 0, x: 0, v: 0, a: 0 }] }),
+	reset: () => set({ position: 0, prevPosition: 0, velocity: 0, acceleration: 0, time: 0, history: [{ t: 0, x: 0, v: 0, a: 0 }] }),
 
 	// Advance the simulation by dt (in seconds)
 	step: (dtSeconds) => set(produce((draft) => {
+		// capture previous position for render interpolation
+		draft.prevPosition = draft.position;
 		const next = stepState(draft, dtSeconds);
 		draft.position = next.position;
 		draft.velocity = next.velocity;

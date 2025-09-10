@@ -5,7 +5,7 @@ export function PositionVelocityAccelerationGraphs() {
 	const history = useSimStore((s) => s.history);
 	const fmt = (n) => {
 		const num = Number(n);
-		return Number.isFinite(num) ? num.toPrecision(2) : n;
+		return Number.isFinite(num) ? num.toFixed(2) : n;
 	};
 
 	const TooltipContent = ({ active, payload, label, title }) => {
