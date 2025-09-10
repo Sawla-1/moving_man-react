@@ -14,10 +14,14 @@ function App() {
   const velocity = useSimStore((s) => s.velocity)
   const setPosition = useSimStore((s) => s.setPosition)
   const position = useSimStore((s) => s.position)
+  const time = useSimStore((s) => s.time)
+  const fmt = (n) => Number(n).toPrecision(2)
 
   return (
     <div style={{ padding: 16, maxWidth: 1000, margin: '0 auto', display: 'grid', gap: 16 }}>
       <h1 style={{ margin: 0 }}>Moving Man (React)</h1>
+      <div style={{ color: '#fff', fontSize: 14 }}>time: {Number(time).toPrecision(2)} s</div>
+      <div style={{ color: '#fff', fontSize: 14 }}>x: {fmt(position)} m · v: {fmt(velocity)} m/s · a: {fmt(acceleration)} m/s²</div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <button onClick={playing ? pause : play}>{playing ? 'Pause' : 'Play'}</button>
         <button onClick={reset}>Reset</button>

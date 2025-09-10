@@ -27,14 +27,23 @@ export function MovingManCanvas() {
 	const playing = useSimStore((s) => s.playing);
 	const step = useSimStore((s) => s.step);
 	const last = useRef(performance.now());
+	const accumulatorRef = useRef(0);
+	const FIXED_DT = 1 / 24; // Match Java: MovingManModel.DT
+	const MAX_STEPS_PER_FRAME = 5; // prevent spiral of death
 
 	useEffect(() => {
 		let raf;
 		function loop(now) {
-			const dt = Math.min(0.05, (now - last.current) / 1000);
+			const frameSeconds = Math.min(0.1, (now - last.current) / 1000);
 			last.current = now;
 			if (playing) {
-				step(dt);
+				accumulatorRef.current += frameSeconds;
+				let steps = 0;
+				while (accumulatorRef.current >= FIXED_DT && steps < MAX_STEPS_PER_FRAME) {
+					step(FIXED_DT);
+					accumulatorRef.current -= FIXED_DT;
+					steps += 1;
+				}
 			}
 			raf = requestAnimationFrame(loop);
 		}
