@@ -9,9 +9,10 @@ import {
 	Legend as ChartLegend,
 } from 'chart.js';
 import annotationPlugin from 'chartjs-plugin-annotation';
+import zoomPlugin from 'chartjs-plugin-zoom';
 import useSimStore from '../store/useSimStore';
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ChartTooltip, ChartLegend, annotationPlugin);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ChartTooltip, ChartLegend, annotationPlugin, zoomPlugin);
 
 export function PositionVelocityAccelerationGraphs() {
 	const history = useSimStore((s) => s.history);
@@ -20,19 +21,14 @@ export function PositionVelocityAccelerationGraphs() {
 		return Number.isFinite(num) ? num.toFixed(2) : n;
 	};
 
-	const labels = history.map((d) => d.t);
-
 	const buildOptions = (yLabel, stepped = false) => ({
 		responsive: true,
 		maintainAspectRatio: false,
 		interaction: { mode: 'nearest', intersect: false },
 		scales: {
 			x: {
-				type: 'category',
-				labels,
-				ticks: {
-					callback: (value, index) => fmt(labels[index])
-				},
+				type: 'linear',
+				ticks: { callback: (value) => fmt(value) },
 				grid: { color: '#eee' },
 				title: { display: false }
 			},
@@ -53,7 +49,7 @@ export function PositionVelocityAccelerationGraphs() {
 				callbacks: {
 					label: (ctx) => `${yLabel.split(' ')[0]}: ${fmt(ctx.parsed.y)}`,
 					title: () => '',
-					footer: (items) => `time: ${fmt(items[0].label)}`,
+					footer: (items) => `time: ${fmt(items[0].parsed.x)}`,
 					labelTextColor: (ctx) => ctx.dataset.borderColor,
 					labelColor: (ctx) => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor })
 				},
@@ -70,6 +66,21 @@ export function PositionVelocityAccelerationGraphs() {
 						borderWidth: 1.5
 					}
 				}
+			},
+			zoom: {
+				zoom: {
+					wheel: { enabled: true },
+					pinch: { enabled: true },
+					mode: 'xy'
+				},
+				pan: {
+					enabled: true,
+					mode: 'xy'
+				},
+				limits: {
+					x: { min: 'original', max: 'original' },
+					y: { min: 'original', max: 'original' }
+				}
 			}
 		},
 		elements: {
@@ -79,21 +90,18 @@ export function PositionVelocityAccelerationGraphs() {
 	});
 
 	const dataX = {
-		labels,
 		datasets: [
-			{ label: 'position', data: history.map((d) => d.x), borderColor: '#1976d2', pointRadius: 0 }
+			{ label: 'position', data: history.map((d) => ({ x: d.t, y: d.x })), borderColor: '#1976d2', pointRadius: 0 }
 		]
 	};
 	const dataV = {
-		labels,
 		datasets: [
-			{ label: 'velocity', data: history.map((d) => d.v), borderColor: '#d32f2f', pointRadius: 0 }
+			{ label: 'velocity', data: history.map((d) => ({ x: d.t, y: d.v })), borderColor: '#d32f2f', pointRadius: 0 }
 		]
 	};
 	const dataA = {
-		labels,
 		datasets: [
-			{ label: 'acceleration', data: history.map((d) => d.a), borderColor: '#2e7d32', pointRadius: 0, stepped: true }
+			{ label: 'acceleration', data: history.map((d) => ({ x: d.t, y: d.a })), borderColor: '#2e7d32', pointRadius: 0, stepped: true }
 		]
 	};
 
