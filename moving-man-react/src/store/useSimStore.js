@@ -347,6 +347,9 @@ export const useSimStore = create((set, get) => ({
 				draft.acceleration = playbackState.acceleration;
 				draft.time = playbackState.time;
 				
+				// Update playbackTime to match current playback position for timeline slider sync
+				recordModel.playbackTime = playbackState.time;
+				
 				// Move to next playback state
 				recordModel.currentPlaybackIndex++;
 				
@@ -396,8 +399,7 @@ export const useSimStore = create((set, get) => ({
 	getCurrentHistory: () => {
 		const state = get();
 		return state.selectedMode === 'playback' ? state.playbackHistory : state.liveHistory;
-	},
+	}
 }));
 
 export default useSimStore;
-

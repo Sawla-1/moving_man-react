@@ -5,15 +5,22 @@ export function TimelineScrubber() {
   const recordAndPlaybackModel = useSimStore((s) => s.recordAndPlaybackModel);
   const selectedMode = useSimStore((s) => s.selectedMode);
   const setPlaybackTime = useSimStore((s) => s.setPlaybackTime);
+  const currentSimulationTime = useSimStore((s) => s.time); // Current simulation time
   const [isDragging, setIsDragging] = useState(false);
   const [localTime, setLocalTime] = useState(0);
 
-  // Update local time when playback time changes
+  // Update local time during playback - sync with current simulation time when playing
   useEffect(() => {
     if (!isDragging) {
-      setLocalTime(recordAndPlaybackModel.playbackTime);
+      if (recordAndPlaybackModel.isPlaying) {
+        // During playback, sync with current simulation time
+        setLocalTime(currentSimulationTime);
+      } else {
+        // When not playing, use the stored playback time (for scrubbing)
+        setLocalTime(recordAndPlaybackModel.playbackTime);
+      }
     }
-  }, [recordAndPlaybackModel.playbackTime, isDragging]);
+  }, [recordAndPlaybackModel.playbackTime, recordAndPlaybackModel.isPlaying, currentSimulationTime, isDragging]);
 
   const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
     ? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 

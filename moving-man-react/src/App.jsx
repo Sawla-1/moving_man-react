@@ -42,6 +42,7 @@ function App() {
       {recordAndPlaybackModel.isPlaying && (
         <div style={{ color: '#4444ff', fontSize: 14, fontWeight: 'bold' }}>▶ PLAYBACK</div>
       )}
+      <TimelineScrubber />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         {/* Mode Selection - Radio Button Style */}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', border: '1px solid #ccc', borderRadius: 4, padding: 8 }}>
@@ -129,7 +130,6 @@ function App() {
       </div>
       <MovingManCanvas />
       <PositionVelocityAccelerationGraphs />
-      <TimelineScrubber />
     </div>
   )
 }
