@@ -3,6 +3,7 @@ import useSimStore from '../store/useSimStore';
 
 export function TimelineScrubber() {
   const recordAndPlaybackModel = useSimStore((s) => s.recordAndPlaybackModel);
+  const selectedMode = useSimStore((s) => s.selectedMode);
   const setPlaybackTime = useSimStore((s) => s.setPlaybackTime);
   const [isDragging, setIsDragging] = useState(false);
   const [localTime, setLocalTime] = useState(0);
@@ -61,7 +62,7 @@ export function TimelineScrubber() {
     handleTimeChange(e);
   };
 
-  if (!recordAndPlaybackModel.hasRecordedData) {
+  if (!recordAndPlaybackModel.hasRecordedData || selectedMode !== 'playback') {
     return null;
   }
 
@@ -122,9 +123,6 @@ export function TimelineScrubber() {
       </div>
       <span style={{ fontSize: 12, minWidth: 60 }}>
         {localTime.toFixed(1)}s / {maxTime.toFixed(1)}s
-      </span>
-      <span style={{ fontSize: 12, color: '#666' }}>
-        ({recordAndPlaybackModel.recordedStates.length} frames)
       </span>
     </div>
   );
