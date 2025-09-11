@@ -112,7 +112,8 @@ export function PositionVelocityAccelerationGraphs() {
 	};
 
 	// Build annotations object - include timeline indicator only during playback mode
-	const buildAnnotations = () => {
+	// Use useCallback to make this function stable and access currentTime properly
+	const buildAnnotations = useCallback(() => {
 		const annotations = {
 			zeroLine: {
 				type: 'line',
@@ -156,7 +157,7 @@ export function PositionVelocityAccelerationGraphs() {
 		}
 		
 		return annotations;
-	};
+	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, currentTime]);
 
 	const buildOptions = (yLabel, stepped = false) => {
 		return {
@@ -182,21 +183,36 @@ export function PositionVelocityAccelerationGraphs() {
 			},
 			plugins: {
 				legend: { display: false },
-				tooltip: {
-					enabled: true,
-					backgroundColor: '#fff',
-					borderColor: '#ddd',
-					borderWidth: 1,
-					callbacks: {
-						label: (ctx) => `${yLabel.split(' ')[0]}: ${fmt(ctx.parsed.y)}`,
-						title: () => '',
-						footer: (items) => `time: ${fmt(items[0].parsed.x)}`,
-						labelTextColor: (ctx) => ctx.dataset.borderColor,
-						labelColor: (ctx) => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor })
+			tooltip: {
+				enabled: true,
+				backgroundColor: '#fff',
+				borderColor: '#ddd',
+				borderWidth: 1,
+				callbacks: {
+					// Show the value line with proper units (e.g., "position: 1.23 m")
+					label: (ctx) => {
+						const valueType = yLabel.split(' ')[0]; // "x", "v", or "a"
+						const value = fmt(ctx.parsed.y);
+						
+						// Extract unit from yLabel (e.g., "x (m)" -> "m")
+						const unitMatch = yLabel.match(/\(([^)]+)\)/);
+						const unit = unitMatch ? unitMatch[1] : '';
+						
+						return `${valueType}: ${value} ${unit}`;
 					},
-					footerFont: { weight: 'normal' },
-					footerColor: '#000'
+					// Remove the title completely
+					title: () => [],
+					// Show time as separate line with unit
+					afterLabel: (ctx) => `time: ${fmt(ctx.parsed.x)} s`,
+					// Remove footer to avoid duplication
+					footer: () => [],
+					labelTextColor: (ctx) => ctx.dataset.borderColor,
+					labelColor: (ctx) => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor }),
+					afterLabelTextColor: () => '#666666'
 				},
+				footerFont: { weight: 'normal' },
+				footerColor: '#666666'
+			},
 				annotation: {
 					annotations: buildAnnotations()
 				},
@@ -223,19 +239,39 @@ export function PositionVelocityAccelerationGraphs() {
 		};
 	};
 
+	// Helper function to build data arrays without duplication at t=0
+	const buildDataArray = (valueKey, defaultValue = 0) => {
+		if (history.length === 0) {
+			// No history data, just show initial point at t=0
+			return [{ x: 0, y: defaultValue }];
+		}
+		
+		// Map history data
+		const historyData = history.map((d) => ({ x: d.t, y: d[valueKey] }));
+		
+		// Check if history already starts at t=0
+		if (history[0].t === 0) {
+			// History already includes t=0, no need to add initial point
+			return historyData;
+		} else {
+			// History doesn't start at t=0, add initial point
+			return [{ x: 0, y: history[0][valueKey] }, ...historyData];
+		}
+	};
+	
 	const dataX = {
 		datasets: [
-			{ label: 'position', data: [{ x: 0, y: history.length ? history[0].x : 0 }, ...history.map((d) => ({ x: d.t, y: d.x }))], borderColor: '#1976d2', pointRadius: 0 }
+			{ label: 'position', data: buildDataArray('x', 0), borderColor: '#1976d2', pointRadius: 0 }
 		]
 	};
 	const dataV = {
 		datasets: [
-			{ label: 'velocity', data: [{ x: 0, y: history.length ? history[0].v : 0 }, ...history.map((d) => ({ x: d.t, y: d.v }))], borderColor: '#d32f2f', pointRadius: 0 }
+			{ label: 'velocity', data: buildDataArray('v', 0), borderColor: '#d32f2f', pointRadius: 0 }
 		]
 	};
 	const dataA = {
 		datasets: [
-			{ label: 'acceleration', data: [{ x: 0, y: history.length ? history[0].a : 0 }, ...history.map((d) => ({ x: d.t, y: d.a }))], borderColor: '#2e7d32', pointRadius: 0, stepped: true }
+			{ label: 'acceleration', data: buildDataArray('a', 0), borderColor: '#2e7d32', pointRadius: 0, stepped: true }
 		]
 	};
 
