@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrthographicCamera } from '@react-three/drei';
+import { OrthographicCamera, Text } from '@react-three/drei';
 import { useEffect, useRef } from 'react';
 import useSimStore from '../store/useSimStore';
 
@@ -28,11 +28,70 @@ function ManSprite() {
 }
 
 function Ground() {
+	// Create ruler markings for meters
+	const markers = [];
+	const MARKER_RANGE = 20; // Show markers from -20 to +20 meters
+	
+	// Major markers (every 2 meters only)
+	for (let i = -MARKER_RANGE; i <= MARKER_RANGE; i++) {
+		// Only show markers every 2 meters (and 0)
+		if (i % 2 === 0) {
+			const markerHeight = 0.3;
+			const markerWidth = 0.02;
+			
+			markers.push(
+				<mesh key={`marker-${i}`} position={[i, -0.45 + markerHeight/2, 0]}>
+					<boxGeometry args={[markerWidth, markerHeight, 0.02]} />
+					<meshBasicMaterial color="#2d5016" />
+				</mesh>
+			);
+			
+			// Add text labels for markers (skip 0, it has red marker)
+			if (i !== 0) {
+				markers.push(
+					<Text 
+						key={`text-${i}`} 
+						position={[i, -0.75, 0.01]} // Position below the ground
+						fontSize={0.22} // 16px equivalent
+						color="#2d5016"
+						anchorX="center"
+						anchorY="middle"
+					>
+						{i}
+					</Text>
+				);
+			}
+		}
+	}
+	
 	return (
-		<mesh position={[0, -0.8, 0]}>
-			<planeGeometry args={[100, 0.2]} />
-			<meshBasicMaterial color="#4a7a4a" />
-		</mesh>
+		<group>
+			{/* Main ground - moved up */}
+			<mesh position={[0, -0.6, 0]}>
+				<planeGeometry args={[50, 0.1]} />
+				<meshBasicMaterial color="#4a7a4a" />
+			</mesh>
+			
+			{/* Ruler markings */}
+			{markers}
+			
+			{/* Center line (0 meter marker) - adjusted position */}
+			<mesh position={[0, -0.4, 0]}>
+				<boxGeometry args={[0.03, 0.4, 0.02]} />
+				<meshBasicMaterial color="#ff4444" />
+			</mesh>
+			
+			{/* Zero label at red center line */}
+			<Text 
+				position={[0, -0.75, 0.01]}
+				fontSize={0.22}
+				color="#ff4444"
+				anchorX="center"
+				anchorY="middle"
+			>
+				0 meters
+			</Text>
+		</group>
 	);
 }
 

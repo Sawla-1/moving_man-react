@@ -49,10 +49,26 @@ body {
 }
 
 .values-overlay-left .value-item {
-  font-size: inherit; /* Inherit the 26px from parent */
-  font-weight: inherit; /* Inherit bold weight from parent */
+  font-size: inherit; /* Inherit the 18px from parent */
+  font-weight: inherit; /* Inherit regular weight from parent */
   white-space: nowrap;
   margin: 0;
+}
+
+/* Color-coded current values overlay */
+.x-value {
+  color: #1976d2 !important; /* Blue for position */
+  font-weight: 700 !important; /* Bold */
+}
+
+.v-value {
+  color: #d32f2f !important; /* Red for velocity */
+  font-weight: 700 !important; /* Bold */
+}
+
+.a-value {
+  color: #2e7d32 !important; /* Green for acceleration */
+  font-weight: 700 !important; /* Bold */
 }
 
 /* Time - Separate at top-right */

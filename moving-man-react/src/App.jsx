@@ -56,9 +56,15 @@ function App() {
         <MovingManCanvas />
         {/* Position, Velocity, Acceleration - Horizontal at top-left */}
         <div className="values-overlay-left">
-          <div className="value-item">x: {fmt(position)} m</div>
-          <div className="value-item">v: {fmt(velocity)} m/s</div>
-          <div className="value-item">a: {fmt(acceleration)} m/s²</div>
+          <div className="value-item x-value">
+            x: {fmt(position)} m
+          </div>
+          <div className="value-item v-value">
+            v: {fmt(velocity)} m/s
+          </div>
+          <div className="value-item a-value">
+            a: {fmt(acceleration)} m/s²
+          </div>
         </div>
         {/* Time - Separate at top-right */}
         <div className="time-overlay-right">
