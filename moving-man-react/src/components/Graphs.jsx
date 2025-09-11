@@ -15,7 +15,9 @@ import useSimStore from '../store/useSimStore';
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ChartTooltip, ChartLegend, annotationPlugin, zoomPlugin);
 
 export function PositionVelocityAccelerationGraphs() {
-	const history = useSimStore((s) => s.history);
+	// Use the appropriate history based on current mode (record vs playback)
+	const getCurrentHistory = useSimStore((s) => s.getCurrentHistory);
+	const history = getCurrentHistory();
 	const fmt = (n) => {
 		const num = Number(n);
 		return Number.isFinite(num) ? num.toFixed(2) : n;
