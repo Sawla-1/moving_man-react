@@ -61,14 +61,25 @@ class RecordAndPlaybackModel {
 		if (this.recordedStates.length > 0) {
 			this.isPlaying = true;
 			this.isRecording = false;
-			this.currentPlaybackIndex = 0;
-			this.playbackTime = 0;
+			// Don't reset index and time - continue from current position
+			// The index and playbackTime should already be set by timeline scrubbing
 			this.notifyListeners();
 		}
 	}
 	
 	restartPlayback() {
 		if (this.recordedStates.length > 0) {
+			this.currentPlaybackIndex = 0;
+			this.playbackTime = 0;
+			this.notifyListeners();
+		}
+	}
+	
+	// Start playback from the beginning (only used when first switching to playback mode)
+	startPlaybackFromBeginning() {
+		if (this.recordedStates.length > 0) {
+			this.isPlaying = true;
+			this.isRecording = false;
 			this.currentPlaybackIndex = 0;
 			this.playbackTime = 0;
 			this.notifyListeners();
@@ -262,6 +273,20 @@ export const useSimStore = create((set, get) => ({
 			if (draft.playbackHistory.length === 0 || draft.playbackHistory[0].t > 0) {
 				draft.playbackHistory.unshift({ t: 0, x: 0, v: 0, a: 0 });
 			}
+			
+			// Initialize playback position to beginning when first switching to playback mode
+			draft.recordAndPlaybackModel.currentPlaybackIndex = 0;
+			draft.recordAndPlaybackModel.playbackTime = 0;
+			
+			// Set simulation state to the beginning for display
+			if (draft.recordAndPlaybackModel.recordedStates.length > 0) {
+				const firstState = draft.recordAndPlaybackModel.recordedStates[0];
+				draft.position = firstState.position;
+				draft.prevPosition = firstState.position;
+				draft.velocity = firstState.velocity;
+				draft.acceleration = firstState.acceleration;
+				draft.time = firstState.time;
+			}
 		} else if (mode === 'record') {
 			// When switching back to record, restore simulation state to where recording left off
 			const recordingTime = draft.recordAndPlaybackModel.getRecordingContinuationTime();
@@ -320,8 +345,7 @@ export const useSimStore = create((set, get) => ({
 				state.recordAndPlaybackModel.startRecording(recordingContinuationTime);
 				set({ playing: true });
 			} else if (state.selectedMode === 'playback' && state.recordAndPlaybackModel.hasRecordedData) {
-				// For playback, always restart from the beginning (like a movie player)
-				state.recordAndPlaybackModel.restartPlayback();
+				// Start playback from current timeline slider position (not from beginning)
 				state.recordAndPlaybackModel.startPlayback();
 				set({ playing: true });
 			}
