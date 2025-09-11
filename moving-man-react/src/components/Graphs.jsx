@@ -30,6 +30,8 @@ export function PositionVelocityAccelerationGraphs() {
 	const chartRefs = useRef([]);
 	const [isDragging, setIsDragging] = useState(false);
 	const currentTimeRef = useRef(currentTime);
+	// Store zoom states to preserve them during timeline scrubbing
+	const zoomStatesRef = useRef({});
 	
 	// Update the ref whenever currentTime changes
 	useEffect(() => {
@@ -83,6 +85,22 @@ export function PositionVelocityAccelerationGraphs() {
 	// Handle timeline scrubbing when dragging vertical line
 	const handleTimelineScrub = (newTime) => {
 		if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
+			// Store current zoom states before timeline scrubbing
+			chartRefs.current.forEach((chartRef, index) => {
+				if (chartRef && chartRef.scales) {
+					zoomStatesRef.current[index] = {
+						x: {
+							min: chartRef.scales.x.min,
+							max: chartRef.scales.x.max
+						},
+						y: {
+							min: chartRef.scales.y.min,
+							max: chartRef.scales.y.max
+						}
+					};
+				}
+			});
+			
 			// Clamp time to valid range
 			const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
 				? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
@@ -103,6 +121,24 @@ export function PositionVelocityAccelerationGraphs() {
 					prevPosition: state.position
 				});
 			}
+			
+			// Restore zoom states after a short delay to let Chart.js update
+			setTimeout(() => {
+				chartRefs.current.forEach((chartRef, index) => {
+					const savedZoom = zoomStatesRef.current[index];
+					if (chartRef && savedZoom) {
+						// Restore the zoom state
+						chartRef.zoomScale('x', {
+							min: savedZoom.x.min,
+							max: savedZoom.x.max
+						}, 'none');
+						chartRef.zoomScale('y', {
+							min: savedZoom.y.min,
+							max: savedZoom.y.max
+						}, 'none');
+					}
+				});
+			}, 10); // Small delay to ensure Chart.js has updated
 		}
 	};
 	
@@ -282,53 +318,94 @@ export function PositionVelocityAccelerationGraphs() {
 			const x = event.clientX - rect.left;
 			const timeValue = chartInstance.scales.x.getValueForPixel(x);
 			
-			// More generous click area around the timeline indicator (1 second tolerance)
-			// Use ref to get current time to avoid stale closure
+			// Use a much tighter tolerance - only the exact pixel area of the timeline
+			// This prevents any interference with zoom/pan operations
 			const currentTimeValue = currentTimeRef.current;
-			const isNearTimeline = Math.abs(timeValue - currentTimeValue) < 1.0;
 			
-			console.log('Mouse down:', { timeValue, currentTime: currentTimeValue, isNearTimeline, isDragging });
+			// Get the pixel position of the timeline on the canvas
+			const timelinePixelX = chartInstance.scales.x.getPixelForValue(currentTimeValue);
+			const mousePixelX = x;
 			
+			// Only activate if mouse is within 8 pixels of the actual timeline position
+			const isNearTimeline = Math.abs(mousePixelX - timelinePixelX) < 8;
+			
+			// Additional check: only handle if we're very close to the timeline AND
+			// the click is not part of a pan gesture (no significant mouse movement)
 			if (isNearTimeline) {
-				// Prevent event bubbling to avoid chart interactions
-				event.preventDefault();
-				event.stopPropagation();
+				// Don't immediately prevent default - let Chart.js handle it first
+				// Only prevent if we confirm this is a timeline drag
 				
-				setIsDragging(true);
+				// Track initial mouse position to detect intentional dragging vs accidental clicks
+				const startX = event.clientX;
+				const startY = event.clientY;
+				let hasMoved = false;
 				
-				// Start dragging
-				const handleMouseMove = (moveEvent) => {
-					const moveRect = chartInstance.canvas.getBoundingClientRect();
-					const moveX = moveEvent.clientX - moveRect.left;
-					const newTimeValue = chartInstance.scales.x.getValueForPixel(moveX);
-					// Clamp to valid time range
-					const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
-						? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
-						: 0;
-					const clampedTime = Math.max(0, Math.min(maxTime, newTimeValue));
-					handleTimelineScrub(clampedTime);
+				const checkForDrag = (moveEvent) => {
+					const deltaX = Math.abs(moveEvent.clientX - startX);
+					const deltaY = Math.abs(moveEvent.clientY - startY);
+					
+					// If user moves more than 5px, start timeline dragging
+					if (deltaX > 5 || deltaY > 5) {
+						hasMoved = true;
+						
+						// Now prevent Chart.js from handling further events
+						moveEvent.preventDefault();
+						moveEvent.stopPropagation();
+						
+						setIsDragging(true);
+						
+						// Remove the check listener and start proper dragging
+						document.removeEventListener('mousemove', checkForDrag);
+						
+						// Start actual timeline dragging
+						const handleTimelineDrag = (dragEvent) => {
+							const moveRect = chartInstance.canvas.getBoundingClientRect();
+							const moveX = dragEvent.clientX - moveRect.left;
+							const newTimeValue = chartInstance.scales.x.getValueForPixel(moveX);
+							const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
+								? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+								: 0;
+							const clampedTime = Math.max(0, Math.min(maxTime, newTimeValue));
+							handleTimelineScrub(clampedTime);
+						};
+						
+						const handleDragEnd = () => {
+							document.removeEventListener('mousemove', handleTimelineDrag);
+							document.removeEventListener('mouseup', handleDragEnd);
+							setIsDragging(false);
+							chartInstance.canvas.style.cursor = 'grab';
+						};
+						
+						document.addEventListener('mousemove', handleTimelineDrag);
+						document.addEventListener('mouseup', handleDragEnd);
+						chartInstance.canvas.style.cursor = 'grabbing';
+						
+						// Start dragging immediately with current position
+						handleTimelineDrag(moveEvent);
+					}
 				};
 				
-				const handleMouseUp = () => {
-					document.removeEventListener('mousemove', handleMouseMove);
-					document.removeEventListener('mouseup', handleMouseUp);
-					setIsDragging(false);
-					chartInstance.canvas.style.cursor = 'grab';
+				const handleInitialUp = () => {
+					document.removeEventListener('mousemove', checkForDrag);
+					document.removeEventListener('mouseup', handleInitialUp);
+					
+					// If no movement detected, treat as a click-to-jump
+					if (!hasMoved) {
+						const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
+							? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+							: 0;
+						const clampedTime = Math.max(0, Math.min(maxTime, timeValue));
+						handleTimelineScrub(clampedTime);
+					}
 				};
 				
-				document.addEventListener('mousemove', handleMouseMove);
-				document.addEventListener('mouseup', handleMouseUp);
-				chartInstance.canvas.style.cursor = 'grabbing';
-			} else {
-				// Click anywhere on timeline to jump to that time
-				const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
-					? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
-					: 0;
-				const clampedTime = Math.max(0, Math.min(maxTime, timeValue));
-				handleTimelineScrub(clampedTime);
+				// Listen for movement to detect drag intent
+				document.addEventListener('mousemove', checkForDrag);
+				document.addEventListener('mouseup', handleInitialUp);
 			}
+			// If not near timeline, let Chart.js handle the event normally (pan, zoom, etc.)
 		}
-	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, handleTimelineScrub, isDragging]); // Removed currentTime from dependencies
+	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, handleTimelineScrub, isDragging]);
 	
 	// Mouse hover handler to show grab cursor when hovering over timeline
 	const handleChartMouseMove = useCallback((event, chartInstance) => {
@@ -336,19 +413,25 @@ export function PositionVelocityAccelerationGraphs() {
 			const rect = chartInstance.canvas.getBoundingClientRect();
 			const x = event.clientX - rect.left;
 			const timeValue = chartInstance.scales.x.getValueForPixel(x);
-			// Use ref to get current time to avoid stale closure
+			// Use ref to get current time and much tighter pixel-based tolerance
 			const currentTimeValue = currentTimeRef.current;
-			const isNearTimeline = Math.abs(timeValue - currentTimeValue) < 1.0;
+			
+			// Get the pixel position of the timeline on the canvas
+			const timelinePixelX = chartInstance.scales.x.getPixelForValue(currentTimeValue);
+			const mousePixelX = x;
+			
+			// Only show grab cursor if mouse is within 8 pixels of the actual timeline
+			const isNearTimeline = Math.abs(mousePixelX - timelinePixelX) < 8;
 			
 			if (isNearTimeline) {
 				chartInstance.canvas.style.cursor = 'grab';
 			} else {
-				chartInstance.canvas.style.cursor = 'crosshair';
+				// Don't override cursor - let Chart.js handle it for pan/zoom
+				// chartInstance.canvas.style.cursor = 'crosshair';
 			}
-		} else {
-			chartInstance.canvas.style.cursor = 'default';
 		}
-	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, isDragging]); // Removed currentTime from dependencies
+		// Don't set default cursor - let Chart.js manage it
+	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, isDragging]);
 
 	return (
 		<div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
