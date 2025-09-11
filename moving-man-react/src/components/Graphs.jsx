@@ -434,8 +434,8 @@ export function PositionVelocityAccelerationGraphs() {
 	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, isDragging]);
 
 	return (
-		<div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
-			<div style={{ height: 180, background: '#fff', borderRadius: 8, padding: 8 }}>
+		<>
+			<div className="graph-wrapper">
 				<Line 
 					data={dataX} 
 					options={buildOptions('x (m)')} 
@@ -446,7 +446,7 @@ export function PositionVelocityAccelerationGraphs() {
 					}}
 				/>
 			</div>
-			<div style={{ height: 180, background: '#fff', borderRadius: 8, padding: 8 }}>
+			<div className="graph-wrapper">
 				<Line 
 					data={dataV} 
 					options={buildOptions('v (m/s)')} 
@@ -457,7 +457,7 @@ export function PositionVelocityAccelerationGraphs() {
 					}}
 				/>
 			</div>
-			<div style={{ height: 180, background: '#fff', borderRadius: 8, padding: 8 }}>
+			<div className="graph-wrapper">
 				<Line 
 					data={dataA} 
 					options={buildOptions('a (m/s^2)', true)} 
@@ -468,7 +468,7 @@ export function PositionVelocityAccelerationGraphs() {
 					}}
 				/>
 			</div>
-		</div>
+		</>
 	);
 }
 

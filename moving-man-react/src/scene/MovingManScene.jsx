@@ -65,7 +65,7 @@ export function MovingManCanvas() {
 	}, [playing, step]);
 
 	return (
-		<Canvas orthographic flat style={{ width: '100%', height: 300, background: '#eef3ff', borderRadius: 8 }}>
+		<Canvas orthographic flat style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}>
 			<OrthographicCamera makeDefault position={[0, 0, 10]} zoom={60} />
 			<ambientLight intensity={1} />
 			<Ground />

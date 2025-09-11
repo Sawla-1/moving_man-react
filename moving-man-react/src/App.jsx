@@ -1,4 +1,4 @@
-import './App.css'
+import './App-new-layout.css'
 import { MovingManCanvas } from './scene/MovingManScene'
 import { PositionVelocityAccelerationGraphs } from './components/Graphs'
 import useSimStore from './store/useSimStore'
@@ -50,103 +50,148 @@ function App() {
   }
 
   return (
-    <div style={{ padding: 16, maxWidth: 1000, margin: '0 auto', display: 'grid', gap: 16 }}>
-      <h1 style={{ margin: 0 }}>Moving Man (React)</h1>
-      <div style={{ color: '#fff', fontSize: 14 }}>time: {fmtFixedNoSci(time)} s</div>
-      <div style={{ color: '#fff', fontSize: 14 }}>x: {fmt(position)} m · v: {fmt(velocity)} m/s · a: {fmt(acceleration)} m/s²</div>
-      {recordAndPlaybackModel.isRecording && (
-        <div style={{ color: '#ff4444', fontSize: 14, fontWeight: 'bold' }}>● RECORDING</div>
-      )}
-      {recordAndPlaybackModel.isPlaying && (
-        <div style={{ color: '#4444ff', fontSize: 14, fontWeight: 'bold' }}>▶ PLAYBACK</div>
-      )}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        {/* Mode Selection - Radio Button Style */}
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', border: '1px solid #ccc', borderRadius: 4, padding: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 'bold' }}>Mode:</span>
+    <div className="app-container-new">
+      {/* Simulation Display - Full Width */}
+      <div className="simulation-full-width">
+        <MovingManCanvas />
+        {/* Position, Velocity, Acceleration - Horizontal at top-left */}
+        <div className="values-overlay-left">
+          <div className="value-item">x: {fmt(position)} m</div>
+          <div className="value-item">v: {fmt(velocity)} m/s</div>
+          <div className="value-item">a: {fmt(acceleration)} m/s²</div>
+        </div>
+        {/* Time - Separate at top-right */}
+        <div className="time-overlay-right">
+          {fmtFixedNoSci(time)} s
+        </div>
+      </div>
+      
+      <div className="main-content">
+        {/* Left Side - Controls */}
+        <div className="controls-left">
+          {/* Input Fields - Moved to Top */}
+          <div className="inputs-left">
+            <h4>Parameters</h4>
+            <label className="input-label-left">
+              <span className="position-label">Position (m)</span>
+              <input 
+                type="number" 
+                defaultValue={position}
+                key={`position-${position}`} 
+                step={0.5} 
+                onChange={(e) => {
+                  const numValue = parseFloat(e.target.value);
+                  if (!isNaN(numValue)) {
+                    setPosition(numValue);
+                  } else if (e.target.value === '') {
+                    setPosition(0);
+                  }
+                }}
+                className="input-field-left"
+              />
+            </label>
+            <label className="input-label-left">
+              <span className="velocity-label">Velocity (m/s)</span>
+              <input 
+                type="number" 
+                defaultValue={velocity}
+                key={`velocity-${velocity}`} 
+                step={0.5} 
+                onChange={(e) => {
+                  const numValue = parseFloat(e.target.value);
+                  if (!isNaN(numValue)) {
+                    setVelocity(numValue);
+                  } else if (e.target.value === '') {
+                    setVelocity(0);
+                  }
+                }}
+                className="input-field-left"
+              />
+            </label>
+            <label className="input-label-left">
+              <span className="acceleration-label">Acceleration (m/s²)</span>
+              <input 
+                type="number" 
+                defaultValue={acceleration}
+                key={`acceleration-${acceleration}`} 
+                step={0.5} 
+                onChange={(e) => {
+                  const numValue = parseFloat(e.target.value);
+                  if (!isNaN(numValue)) {
+                    setAcceleration(numValue);
+                  } else if (e.target.value === '') {
+                    setAcceleration(0);
+                  }
+                }}
+                className="input-field-left"
+              />
+            </label>
+          </div>
           
-          {/* Record Radio Button */}
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
-            <input
-              type="radio"
-              name="mode"
-              value="record"
-              checked={selectedMode === 'record'}
-              onChange={() => setMode('record')}
-              style={{ margin: 0 }}
-            />
-            <span style={{ fontSize: 12 }}>Record</span>
-          </label>
+          {/* Mode Selection */}
+          <div className="mode-selection-left">
+            <h4>Mode</h4>
+            <div className="mode-options">
+              <label className="radio-label-left">
+                <input
+                  type="radio"
+                  name="mode"
+                  value="record"
+                  checked={selectedMode === 'record'}
+                  onChange={() => setMode('record')}
+                />
+                <span>Record</span>
+              </label>
+              <label className={`radio-label-left ${!recordAndPlaybackModel.hasRecordedData ? 'disabled' : ''}`}>
+                <input
+                  type="radio"
+                  name="mode"
+                  value="playback"
+                  checked={selectedMode === 'playback'}
+                  onChange={() => setMode('playback')}
+                  disabled={!recordAndPlaybackModel.hasRecordedData}
+                />
+                <span>Playback</span>
+              </label>
+            </div>
+          </div>
           
-          {/* Playback Radio Button */}
-          <label style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: 4, 
-            cursor: recordAndPlaybackModel.hasRecordedData ? 'pointer' : 'not-allowed',
-            opacity: recordAndPlaybackModel.hasRecordedData ? 1 : 0.5
-          }}>
-            <input
-              type="radio"
-              name="mode"
-              value="playback"
-              checked={selectedMode === 'playback'}
-              onChange={() => setMode('playback')}
-              disabled={!recordAndPlaybackModel.hasRecordedData}
-              style={{ margin: 0 }}
-            />
-            <span style={{ fontSize: 12 }}>Playback</span>
-          </label>
+          {/* Action Buttons */}
+          <div className="buttons-left">
+            <h4>Controls</h4>
+            <div className="button-group">
+              <button 
+                onClick={togglePlayPause}
+                disabled={selectedMode === 'playback' && !recordAndPlaybackModel.hasRecordedData}
+                className={`btn-left btn-play-pause ${playing ? 'playing' : ''}`}
+              >
+                {playing ? 'Pause' : 'Play'}
+              </button>
+              <button onClick={reset} className="btn-left btn-reset">Reset</button>
+              <button 
+                onClick={clearRecordedData}
+                disabled={!recordAndPlaybackModel.hasRecordedData}
+                className="btn-left btn-clear"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+          
+          {/* Status Indicators - Moved below Controls */}
+          {recordAndPlaybackModel.isRecording && (
+            <div className="status-recording-left">● RECORDING</div>
+          )}
+          {recordAndPlaybackModel.isPlaying && (
+            <div className="status-playback-left">▶ PLAYBACK</div>
+          )}
         </div>
         
-        {/* Main Play/Pause button */}
-        <button 
-          onClick={togglePlayPause}
-          disabled={selectedMode === 'playback' && !recordAndPlaybackModel.hasRecordedData}
-          style={{
-            backgroundColor: playing ? '#ff4444' : '#008080',
-            color: 'white',
-            border: 'none',
-            borderRadius: 4,
-            padding: '8px 16px',
-            fontSize: 14,
-            fontWeight: 'bold',
-            opacity: (selectedMode === 'playback' && !recordAndPlaybackModel.hasRecordedData) ? 0.5 : 1
-          }}
-        >
-          {playing ? 'Pause' : 'Play'}
-        </button>
-        <button onClick={reset}>Reset</button>
-        
-        {/* Clear recorded data button */}
-        <button 
-          onClick={clearRecordedData}
-          disabled={!recordAndPlaybackModel.hasRecordedData}
-          style={{ 
-            backgroundColor: '#ff8800',
-            color: 'white',
-            border: 'none',
-            borderRadius: 4,
-            padding: '8px 16px',
-            fontSize: 14,
-            opacity: recordAndPlaybackModel.hasRecordedData ? 1 : 0.5
-          }}
-        >
-          Clear
-        </button>
-        
-        <label> a (m/s^2)
-          <input type="number" value={acceleration} step={0.5} onChange={(e) => setAcceleration(parseFloat(e.target.value) || 0)} style={{ marginLeft: 8, width: 100 }} />
-        </label>
-        <label> v (m/s)
-          <input type="number" value={velocity} step={0.5} onChange={(e) => setVelocity(parseFloat(e.target.value) || 0)} style={{ marginLeft: 8, width: 100 }} />
-        </label>
-        <label> x (m)
-          <input type="number" value={position} step={0.5} onChange={(e) => setPosition(parseFloat(e.target.value) || 0)} style={{ marginLeft: 8, width: 100 }} />
-        </label>
+        {/* Right Side - Graphs Only */}
+        <div className="right-content">
+          <PositionVelocityAccelerationGraphs />
+        </div>
       </div>
-      <MovingManCanvas />
-      <PositionVelocityAccelerationGraphs />
     </div>
   )
 }
