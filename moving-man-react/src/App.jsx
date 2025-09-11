@@ -21,7 +21,26 @@ function App() {
   const togglePlayPause = useSimStore((s) => s.togglePlayPause)
   const setPlaybackTime = useSimStore((s) => s.setPlaybackTime)
   const clearRecordedData = () => {
+    // Clear recorded data like Java version:
+    // - Reset time to 0
+    // - Clear recorded data and graphs
+    // - Keep current position, velocity, acceleration values
     recordAndPlaybackModel.clearHistory()
+    
+    // Reset time to 0 but keep current p/v/a values
+    const currentState = useSimStore.getState()
+    useSimStore.setState({
+      time: 0,
+      prevPosition: currentState.position, // Keep current position
+      liveHistory: [{ 
+        t: 0, 
+        x: currentState.position,    // Start graph from current position
+        v: currentState.velocity,    // Start graph from current velocity  
+        a: currentState.acceleration // Start graph from current acceleration
+      }],
+      playbackHistory: [], // Clear playback history
+      selectedMode: 'record' // Switch back to record mode
+    })
   }
   
   const fmt = (n) => Number(n).toPrecision(2)
