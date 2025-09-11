@@ -1,4 +1,5 @@
 import { Line } from 'react-chartjs-2';
+import { useRef, useCallback, useEffect, useState } from 'react';
 import {
 	Chart as ChartJS,
 	CategoryScale,
@@ -18,89 +19,209 @@ export function PositionVelocityAccelerationGraphs() {
 	// Use the appropriate history based on current mode (record vs playback)
 	const getCurrentHistory = useSimStore((s) => s.getCurrentHistory);
 	const history = getCurrentHistory();
+	
+	// Get current playback state for timeline indicator
+	const selectedMode = useSimStore((s) => s.selectedMode);
+	const recordAndPlaybackModel = useSimStore((s) => s.recordAndPlaybackModel);
+	const currentTime = useSimStore((s) => s.time);
+	const setPlaybackTime = useSimStore((s) => s.setPlaybackTime);
+	
+	// Chart references for mouse event handling
+	const chartRefs = useRef([]);
+	const [isDragging, setIsDragging] = useState(false);
+	const currentTimeRef = useRef(currentTime);
+	
+	// Update the ref whenever currentTime changes
+	useEffect(() => {
+		currentTimeRef.current = currentTime;
+	}, [currentTime]);
+	
+	// Enhanced event listener management with useEffect
+	useEffect(() => {
+		const attachEventListeners = () => {
+			chartRefs.current.forEach((chartRef, index) => {
+				if (chartRef && chartRef.canvas) {
+					// Remove existing listeners first
+					const canvas = chartRef.canvas;
+					canvas.removeEventListener('mousedown', canvas._timelineMouseDown);
+					canvas.removeEventListener('mousemove', canvas._timelineMouseMove);
+					canvas.removeEventListener('mouseleave', canvas._timelineMouseLeave);
+					
+					if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
+						// Create bound event handlers
+						canvas._timelineMouseDown = (e) => handleMouseDown(e, chartRef);
+						canvas._timelineMouseMove = (e) => handleChartMouseMove(e, chartRef);
+						canvas._timelineMouseLeave = () => {
+							canvas.style.cursor = 'default';
+						};
+						
+						// Add new listeners
+						canvas.addEventListener('mousedown', canvas._timelineMouseDown);
+						canvas.addEventListener('mousemove', canvas._timelineMouseMove);
+						canvas.addEventListener('mouseleave', canvas._timelineMouseLeave);
+					}
+				}
+			});
+		};
+		
+		// Attach listeners whenever mode or data changes
+		attachEventListeners();
+		
+		// Cleanup on unmount or dependency change
+		return () => {
+			chartRefs.current.forEach(chartRef => {
+				if (chartRef && chartRef.canvas) {
+					const canvas = chartRef.canvas;
+					canvas.removeEventListener('mousedown', canvas._timelineMouseDown);
+					canvas.removeEventListener('mousemove', canvas._timelineMouseMove);
+					canvas.removeEventListener('mouseleave', canvas._timelineMouseLeave);
+				}
+			});
+		};
+	}, [selectedMode, recordAndPlaybackModel.hasRecordedData]); // Removed currentTime from dependencies
+	
+	// Handle timeline scrubbing when dragging vertical line
+	const handleTimelineScrub = (newTime) => {
+		if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
+			// Clamp time to valid range
+			const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
+				? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+				: 0;
+			const clampedTime = Math.max(0, Math.min(maxTime, newTime));
+			
+			// Update playback time
+			setPlaybackTime(clampedTime);
+			
+			// Update simulation state to show the recorded state at that time
+			const state = recordAndPlaybackModel.recordedStates.find(s => Math.abs(s.time - clampedTime) < 0.1);
+			if (state) {
+				useSimStore.setState({ 
+					position: state.position,
+					velocity: state.velocity,
+					acceleration: state.acceleration,
+					time: state.time,
+					prevPosition: state.position
+				});
+			}
+		}
+	};
+	
 	const fmt = (n) => {
 		const num = Number(n);
 		return Number.isFinite(num) ? num.toFixed(2) : n;
 	};
 
-	const buildOptions = (yLabel, stepped = false) => ({
-		responsive: true,
-		maintainAspectRatio: false,
-		interaction: { mode: 'nearest', intersect: false },
-		scales: {
-			x: {
-				type: 'linear',
-				ticks: { callback: (value) => fmt(value) },
-				min: 0,
-				beginAtZero: true,
-				bounds: 'ticks',
-				grid: { color: '#eee' },
-				title: { display: false }
+	// Build annotations object - include timeline indicator only during playback mode
+	const buildAnnotations = () => {
+		const annotations = {
+			zeroLine: {
+				type: 'line',
+				yMin: 0,
+				yMax: 0,
+				borderColor: '#000',
+				borderWidth: 1.5
 			},
-			y: {
-				type: 'linear',
-				ticks: { callback: (val) => fmt(val) },
-				grid: { color: '#eee' },
-				title: { display: true, text: yLabel }
+			xZero: {
+				type: 'line',
+				xMin: 0,
+				xMax: 0,
+				borderColor: '#000',
+				borderWidth: 1.5
 			}
-		},
-		plugins: {
-			legend: { display: false },
-			tooltip: {
-				enabled: true,
-				backgroundColor: '#fff',
-				borderColor: '#ddd',
-				borderWidth: 1,
-				callbacks: {
-					label: (ctx) => `${yLabel.split(' ')[0]}: ${fmt(ctx.parsed.y)}`,
-					title: () => '',
-					footer: (items) => `time: ${fmt(items[0].parsed.x)}`,
-					labelTextColor: (ctx) => ctx.dataset.borderColor,
-					labelColor: (ctx) => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor })
-				},
-				footerFont: { weight: 'normal' },
-				footerColor: '#000'
-			},
-			annotation: {
-				annotations: {
-					zeroLine: {
-						type: 'line',
-						yMin: 0,
-						yMax: 0,
-						borderColor: '#000',
-						borderWidth: 1.5
-					}
-					,
-					xZero: {
-						type: 'line',
-						xMin: 0,
-						xMax: 0,
-						borderColor: '#000',
-						borderWidth: 1.5
-					}
-				}
-			},
-			zoom: {
-				zoom: {
-					wheel: { enabled: true },
-					pinch: { enabled: true },
-					mode: 'xy'
-				},
-				pan: {
+		};
+		
+		// Add timeline indicator only when in playback mode - make it more prominent and draggable
+		if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
+			annotations.timelineIndicator = {
+				type: 'line',
+				xMin: currentTime,
+				xMax: currentTime,
+				borderColor: '#FF6B00', // More prominent orange color
+				borderWidth: 4, // Thicker line
+				borderDash: [], // Solid line for better visibility
+				label: {
+					content: `t=${currentTime.toFixed(1)}s`,
 					enabled: true,
-					mode: 'xy'
-				},
-				limits: {
-					x: { min: 0, max: 'original' },
-					y: { min: 'original', max: 'original' }
+					position: 'end',
+					backgroundColor: '#FF6B00',
+					color: 'white',
+					font: {
+						size: 12,
+						weight: 'bold'
+					},
+					padding: 4,
+					borderRadius: 4
 				}
-			}
-		},
-		elements: {
-			line: { tension: stepped ? 0 : 0.25 },
-			point: { radius: 0, hitRadius: 8, hoverRadius: 5 }
+			};
 		}
-	});
+		
+		return annotations;
+	};
+
+	const buildOptions = (yLabel, stepped = false) => {
+		return {
+			responsive: true,
+			maintainAspectRatio: false,
+			interaction: { mode: 'nearest', intersect: false },
+			scales: {
+				x: {
+					type: 'linear',
+					ticks: { callback: (value) => fmt(value) },
+					min: 0,
+					beginAtZero: true,
+					bounds: 'ticks',
+					grid: { color: '#eee' },
+					title: { display: false }
+				},
+				y: {
+					type: 'linear',
+					ticks: { callback: (val) => fmt(val) },
+					grid: { color: '#eee' },
+					title: { display: true, text: yLabel }
+				}
+			},
+			plugins: {
+				legend: { display: false },
+				tooltip: {
+					enabled: true,
+					backgroundColor: '#fff',
+					borderColor: '#ddd',
+					borderWidth: 1,
+					callbacks: {
+						label: (ctx) => `${yLabel.split(' ')[0]}: ${fmt(ctx.parsed.y)}`,
+						title: () => '',
+						footer: (items) => `time: ${fmt(items[0].parsed.x)}`,
+						labelTextColor: (ctx) => ctx.dataset.borderColor,
+						labelColor: (ctx) => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor })
+					},
+					footerFont: { weight: 'normal' },
+					footerColor: '#000'
+				},
+				annotation: {
+					annotations: buildAnnotations()
+				},
+				zoom: {
+					zoom: {
+						wheel: { enabled: true },
+						pinch: { enabled: true },
+						mode: 'xy'
+					},
+					pan: {
+						enabled: true,
+						mode: 'xy'
+					},
+					limits: {
+						x: { min: 0, max: 'original' },
+						y: { min: 'original', max: 'original' }
+					}
+				}
+			},
+			elements: {
+				line: { tension: stepped ? 0 : 0.25 },
+				point: { radius: 0, hitRadius: 8, hoverRadius: 5 }
+			}
+		};
+	};
 
 	const dataX = {
 		datasets: [
@@ -118,16 +239,115 @@ export function PositionVelocityAccelerationGraphs() {
 		]
 	};
 
+	// Enhanced mouse event handlers for timeline dragging with improved UX
+	const handleMouseDown = useCallback((event, chartInstance) => {
+		if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData && !isDragging) {
+			const rect = chartInstance.canvas.getBoundingClientRect();
+			const x = event.clientX - rect.left;
+			const timeValue = chartInstance.scales.x.getValueForPixel(x);
+			
+			// More generous click area around the timeline indicator (1 second tolerance)
+			// Use ref to get current time to avoid stale closure
+			const currentTimeValue = currentTimeRef.current;
+			const isNearTimeline = Math.abs(timeValue - currentTimeValue) < 1.0;
+			
+			console.log('Mouse down:', { timeValue, currentTime: currentTimeValue, isNearTimeline, isDragging });
+			
+			if (isNearTimeline) {
+				// Prevent event bubbling to avoid chart interactions
+				event.preventDefault();
+				event.stopPropagation();
+				
+				setIsDragging(true);
+				
+				// Start dragging
+				const handleMouseMove = (moveEvent) => {
+					const moveRect = chartInstance.canvas.getBoundingClientRect();
+					const moveX = moveEvent.clientX - moveRect.left;
+					const newTimeValue = chartInstance.scales.x.getValueForPixel(moveX);
+					// Clamp to valid time range
+					const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
+						? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+						: 0;
+					const clampedTime = Math.max(0, Math.min(maxTime, newTimeValue));
+					handleTimelineScrub(clampedTime);
+				};
+				
+				const handleMouseUp = () => {
+					document.removeEventListener('mousemove', handleMouseMove);
+					document.removeEventListener('mouseup', handleMouseUp);
+					setIsDragging(false);
+					chartInstance.canvas.style.cursor = 'grab';
+				};
+				
+				document.addEventListener('mousemove', handleMouseMove);
+				document.addEventListener('mouseup', handleMouseUp);
+				chartInstance.canvas.style.cursor = 'grabbing';
+			} else {
+				// Click anywhere on timeline to jump to that time
+				const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
+					? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+					: 0;
+				const clampedTime = Math.max(0, Math.min(maxTime, timeValue));
+				handleTimelineScrub(clampedTime);
+			}
+		}
+	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, handleTimelineScrub, isDragging]); // Removed currentTime from dependencies
+	
+	// Mouse hover handler to show grab cursor when hovering over timeline
+	const handleChartMouseMove = useCallback((event, chartInstance) => {
+		if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData && !isDragging) {
+			const rect = chartInstance.canvas.getBoundingClientRect();
+			const x = event.clientX - rect.left;
+			const timeValue = chartInstance.scales.x.getValueForPixel(x);
+			// Use ref to get current time to avoid stale closure
+			const currentTimeValue = currentTimeRef.current;
+			const isNearTimeline = Math.abs(timeValue - currentTimeValue) < 1.0;
+			
+			if (isNearTimeline) {
+				chartInstance.canvas.style.cursor = 'grab';
+			} else {
+				chartInstance.canvas.style.cursor = 'crosshair';
+			}
+		} else {
+			chartInstance.canvas.style.cursor = 'default';
+		}
+	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, isDragging]); // Removed currentTime from dependencies
+
 	return (
 		<div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
 			<div style={{ height: 180, background: '#fff', borderRadius: 8, padding: 8 }}>
-				<Line data={dataX} options={buildOptions('x (m)')} />
+				<Line 
+					data={dataX} 
+					options={buildOptions('x (m)')} 
+					ref={(ref) => {
+						if (ref) {
+							chartRefs.current[0] = ref;
+						}
+					}}
+				/>
 			</div>
 			<div style={{ height: 180, background: '#fff', borderRadius: 8, padding: 8 }}>
-				<Line data={dataV} options={buildOptions('v (m/s)')} />
+				<Line 
+					data={dataV} 
+					options={buildOptions('v (m/s)')} 
+					ref={(ref) => {
+						if (ref) {
+							chartRefs.current[1] = ref;
+						}
+					}}
+				/>
 			</div>
 			<div style={{ height: 180, background: '#fff', borderRadius: 8, padding: 8 }}>
-				<Line data={dataA} options={buildOptions('a (m/s^2)', true)} />
+				<Line 
+					data={dataA} 
+					options={buildOptions('a (m/s^2)', true)} 
+					ref={(ref) => {
+						if (ref) {
+							chartRefs.current[2] = ref;
+						}
+					}}
+				/>
 			</div>
 		</div>
 	);

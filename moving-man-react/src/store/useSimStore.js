@@ -363,28 +363,52 @@ export const useSimStore = create((set, get) => ({
 		
 		// If in playback mode, use recorded states instead of simulation
 		if (recordModel.isPlaying) {
-			const playbackState = recordModel.getPlaybackState();
-			if (playbackState) {
-				draft.prevPosition = draft.position;
-				draft.position = playbackState.position;
-				draft.velocity = playbackState.velocity;
-				draft.acceleration = playbackState.acceleration;
-				draft.time = playbackState.time;
-				
-				// Update playbackTime to match current playback position for timeline slider sync
-				recordModel.playbackTime = playbackState.time;
-				
-				// Move to next playback state
-				recordModel.currentPlaybackIndex++;
-				
-				// Check if we've reached the end of recorded data
-				if (recordModel.currentPlaybackIndex >= recordModel.recordedStates.length) {
-					// Automatically stop playback when reaching the end (like a movie)
-					recordModel.stopPlayback();
-					draft.playing = false;
+			// Advance playback time by the actual time step (smooth time-based playback)
+			const newPlaybackTime = recordModel.playbackTime + dtSeconds;
+			
+			// Find the recorded state closest to the new playback time
+			let closestState = null;
+			let closestTimeDiff = Infinity;
+			
+			for (let i = 0; i < recordModel.recordedStates.length; i++) {
+				const timeDiff = Math.abs(recordModel.recordedStates[i].time - newPlaybackTime);
+				if (timeDiff < closestTimeDiff) {
+					closestTimeDiff = timeDiff;
+					closestState = recordModel.recordedStates[i];
+					recordModel.currentPlaybackIndex = i;
 				}
+			}
+			
+			// Check if we've reached or passed the end of recorded data
+			const maxRecordedTime = recordModel.recordedStates.length > 0 
+				? recordModel.recordedStates[recordModel.recordedStates.length - 1].time 
+				: 0;
+			
+			if (newPlaybackTime >= maxRecordedTime) {
+				// Reached the end - stop playback and set to final state
+				if (recordModel.recordedStates.length > 0) {
+					const finalState = recordModel.recordedStates[recordModel.recordedStates.length - 1];
+					draft.prevPosition = draft.position;
+					draft.position = finalState.position;
+					draft.velocity = finalState.velocity;
+					draft.acceleration = finalState.acceleration;
+					draft.time = finalState.time;
+					recordModel.playbackTime = finalState.time;
+				}
+				recordModel.stopPlayback();
+				draft.playing = false;
+			} else if (closestState) {
+				// Update simulation state based on the closest recorded state
+				draft.prevPosition = draft.position;
+				draft.position = closestState.position;
+				draft.velocity = closestState.velocity;
+				draft.acceleration = closestState.acceleration;
+				draft.time = newPlaybackTime; // Use smooth time advancement
+				
+				// Update playback time for timeline scrubber sync
+				recordModel.playbackTime = newPlaybackTime;
 			} else {
-				// No more playback states available, stop playback
+				// No recorded states available, stop playback
 				recordModel.stopPlayback();
 				draft.playing = false;
 			}
