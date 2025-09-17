@@ -28,7 +28,7 @@ ChartJS.register(
 	zoomPlugin
 );
 
-export function PositionVelocityAccelerationGraphs({ history, selectedMode, recordAndPlaybackModel, currentTime, onSetPlaybackTime }) {
+function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, onSetPlaybackTime }) {
 	// Extract recordedStates from the recordAndPlaybackModel prop
 	const recordedStates = recordAndPlaybackModel.recordedStates || [];
 	
@@ -465,5 +465,5 @@ export function PositionVelocityAccelerationGraphs({ history, selectedMode, reco
 	);
 }
 
-export default PositionVelocityAccelerationGraphs;
+export default Graphs;
 

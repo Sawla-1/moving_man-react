@@ -2,7 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { OrthographicCamera, Text } from '@react-three/drei';
 import { useEffect, useRef, useState } from 'react';
 
-function ManSprite({ position, prevPosition }) {
+function Sprite({ position, prevPosition }) {
 	const spriteRef = useRef();
 	const accumulatorRef = useRef(0);
 	const FIXED_DT = 1 / 24;
@@ -92,7 +92,7 @@ function Ground() {
 	);
 }
 
-export function MovingManCanvas({ position, velocity, acceleration, time, playing, onStep }) {
+function Simulation({ position, velocity, acceleration, time, playing, onStep }) {
 	const [prevPosition, setPrevPosition] = useState(position);
 	const last = useRef(performance.now());
 	const accumulatorRef = useRef(0);
@@ -129,10 +129,10 @@ export function MovingManCanvas({ position, velocity, acceleration, time, playin
 			<OrthographicCamera makeDefault position={[0, 0, 10]} zoom={60} />
 			<ambientLight intensity={1} />
 			<Ground />
-			<ManSprite position={position} prevPosition={prevPosition} />
+			<Sprite position={position} prevPosition={prevPosition} />
 		</Canvas>
 	);
 }
 
-export default MovingManCanvas;
+export default Simulation;
 

@@ -1,6 +1,6 @@
 import './App-new-layout.css'
-import { MovingManCanvas } from './scene/MovingManScene'
-import { PositionVelocityAccelerationGraphs } from './components/Graphs'
+import Simulation from './scene/MovingManScene'
+import Graphs from './components/Graphs'
 import { useState, useRef } from 'react'
 
 function App() {
@@ -96,14 +96,20 @@ function App() {
   const fmt = (n) => Number(n).toPrecision(2)
   const fmtFixedNoSci = (n) => {
     const s = Number(n).toFixed(2)
-    return s.replace(/\.?0+$/, '')
+    // Simple way to remove trailing zeros
+    if (s.endsWith('.00')) {
+      return s.slice(0, -3)  // Remove '.00'
+    } else if (s.endsWith('0')) {
+      return s.slice(0, -1)  // Remove last '0'
+    }
+    return s
   }
 
   return (
     <div className="app-container-new">
       {/* Simulation Display - Full Width */}
       <div className="simulation-full-width">
-        <MovingManCanvas 
+        <Simulation 
           position={position}
           velocity={velocity}
           acceleration={acceleration}
@@ -298,7 +304,7 @@ function App() {
         
         {/* Right Side - Graphs Only */}
         <div className="right-content">
-          <PositionVelocityAccelerationGraphs 
+          <Graphs 
             history={selectedMode === 'playback' ? playbackHistory : liveHistory}
             selectedMode={selectedMode}
             recordAndPlaybackModel={{
