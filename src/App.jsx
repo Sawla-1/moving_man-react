@@ -1,7 +1,7 @@
 import './App-new-layout.css'
 import { useState, useRef, useEffect } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { OrthographicCamera, Text } from '@react-three/drei'
+import { OrthographicCamera } from '@react-three/drei'
 import { Line } from 'react-chartjs-2'
 import {
   Chart as ChartJS,
@@ -93,20 +93,7 @@ function Ground() {
       )
       
       // Add text labels for markers (skip 0, it has red marker)
-      if (i !== 0) {
-        markers.push(
-          <Text 
-            key={`text-${i}`} 
-            position={[i, -0.75, 0.01]} // Position below the ground
-            fontSize={0.22} // 16px equivalent
-            color="#2d5016"
-            anchorX="center"
-            anchorY="middle"
-          >
-            {i}
-          </Text>
-        )
-      }
+      // Note: Text labels removed to keep it basic - markers are still visible
     }
   }
   
@@ -127,16 +114,7 @@ function Ground() {
         <meshBasicMaterial color="#ff4444" />
       </mesh>
       
-      {/* Zero label at red center line */}
-      <Text 
-        position={[0, -0.75, 0.01]}
-        fontSize={0.22}
-        color="#ff4444"
-        anchorX="center"
-        anchorY="middle"
-      >
-        0 meters
-      </Text>
+      {/* Zero label at red center line - removed to keep it basic */}
     </group>
   )
 }
@@ -178,12 +156,50 @@ function Simulation({ position, velocity, acceleration, time, playing, onStep })
   }, [playing, onStep])
 
   return (
-    <Canvas orthographic flat style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}>
-      <OrthographicCamera makeDefault position={[0, 0, 10]} zoom={60} />
-      <ambientLight intensity={1} />
-      <Ground />
-      <Sprite position={position} prevPosition={prevPosition} />
-    </Canvas>
+    <div style={{ position: 'relative' }}>
+      <Canvas orthographic flat style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}>
+        <OrthographicCamera makeDefault position={[0, 0, 10]} zoom={60} />
+        <ambientLight intensity={1} />
+        <Ground />
+        <Sprite position={position} prevPosition={prevPosition} />
+      </Canvas>
+      
+      {/* Simple HTML text overlays for ruler labels */}
+      <div style={{
+        position: 'absolute',
+        bottom: '10px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        color: '#ff4444',
+        fontSize: '12px',
+        fontWeight: 'bold',
+        pointerEvents: 'none'
+      }}>
+        0 meters
+      </div>
+      
+      {/* Additional ruler labels */}
+      <div style={{
+        position: 'absolute',
+        bottom: '10px',
+        left: '25%',
+        color: '#2d5016',
+        fontSize: '10px',
+        pointerEvents: 'none'
+      }}>
+        -10
+      </div>
+      <div style={{
+        position: 'absolute',
+        bottom: '10px',
+        left: '75%',
+        color: '#2d5016',
+        fontSize: '10px',
+        pointerEvents: 'none'
+      }}>
+        10
+      </div>
+    </div>
   )
 }
 
@@ -726,7 +742,7 @@ function App() {
   // ============================================================================
   // RENDER
   // ============================================================================
-  
+
   return (
     <div className="app-container-new">
       {/* ========================================================================
