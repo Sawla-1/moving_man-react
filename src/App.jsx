@@ -102,7 +102,7 @@ function Ground() {
       {/* Main ground - moved up */}
       <mesh position={[0, -0.6, 0]}>
         <planeGeometry args={[50, 0.1]} />
-        <meshBasicMaterial color="#4a7a4a" />
+        <meshBasicMaterial color="skyblue" />
       </mesh>
       
       {/* Ruler markings */}
