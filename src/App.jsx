@@ -67,6 +67,31 @@ function App() {
       })))
       currentPlaybackIndex.current = 0
       setPlaybackTime(0)
+    } else if (mode === 'record') {
+      // Continue from latest recorded data when switching to record mode
+      if (recordedStates.length > 0) {
+        const latestState = recordedStates[recordedStates.length - 1]
+        setTime(latestState.time)
+        setPosition(latestState.position)
+        setVelocity(latestState.velocity)
+        setAcceleration(latestState.acceleration)
+        setLiveHistory(recordedStates.map(state => ({
+          t: state.time,
+          x: state.position,
+          v: state.velocity,
+          a: state.acceleration
+        })))
+      } else {
+        // If no recorded data, start from beginning
+        setTime(0)
+        setPosition(0)
+        setVelocity(0)
+        setAcceleration(0)
+        setLiveHistory([{ t: 0, x: 0, v: 0, a: 0 }])
+      }
+      setIsRecording(false)
+      setIsPlaying(false)
+      setPlaying(false)
     }
   }
 
