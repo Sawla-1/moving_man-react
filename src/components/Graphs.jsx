@@ -52,7 +52,11 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 				borderColor: color,
 				backgroundColor: backgroundColor,
 				fill: true,
-				pointRadius: 0
+				pointRadius: 0,
+				pointHoverRadius: 6,
+				pointHoverBackgroundColor: color,
+				pointHoverBorderColor: '#fff',
+				pointHoverBorderWidth: 2
 			}]
 		};
 	};
@@ -89,6 +93,10 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 			plugins: {
 				legend: { display: false },
 				tooltip: {
+					enabled: true,
+					intersect: false,
+					mode: 'index',
+					position: 'nearest',
 					callbacks: {
 						label: (ctx) => `${yLabel}: ${formatNumber(ctx.parsed.y)}`,
 						afterLabel: (ctx) => `Time: ${formatNumber(ctx.parsed.x)} s`
