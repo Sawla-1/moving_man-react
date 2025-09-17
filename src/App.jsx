@@ -233,10 +233,12 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
         backgroundColor: backgroundColor,
         fill: false,
         pointRadius: 0,
-        pointHoverRadius: 6,
+        pointHoverRadius: 6, // Larger hover radius
         pointHoverBackgroundColor: color,
         pointHoverBorderColor: '#fff',
-        pointHoverBorderWidth: 2
+        pointHoverBorderWidth: 3, // Thicker border
+        pointHitRadius: 15, // Larger hit area for easier hovering
+        tension: 0 // Straight lines
       }]
     }
   }
@@ -274,12 +276,19 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
         legend: { display: false },
         tooltip: {
           enabled: true,
-          intersect: false,
-          mode: 'index',
+          intersect: false, // Show tooltip when hovering anywhere on the line
+          mode: 'index', // Show tooltip for the nearest point
           position: 'nearest',
+          backgroundColor: 'transparent',
+          titleColor: '#fff',
+          bodyColor: '#000',
+          borderWidth: 2,
+          cornerRadius: 6,
+          displayColors: false,
+          padding: 12,
           callbacks: {
-            label: (ctx) => `${yLabel}: ${formatNumber(ctx.parsed.y)} m`,
-            afterLabel: (ctx) => `Time: ${formatNumber(ctx.parsed.x)} s`
+            title: () => '', // No title
+            label: (ctx) => `(${formatNumber(ctx.parsed.x)}, ${formatNumber(ctx.parsed.y)})`
           }
         },
         // Add zoom and pan functionality with limits
@@ -884,13 +893,13 @@ function App() {
           <div className="buttons-left">
             <h4>Controls</h4>
             <div className="button-group">
-               <button 
-                 onClick={togglePlayPause}
-                 disabled={selectedMode === 'playback' && !recordAndPlaybackModel.hasRecordedData}
-                 className={`btn-left btn-play-pause ${playing ? 'playing' : ''}`}
-               >
+              <button 
+                onClick={togglePlayPause}
+                disabled={selectedMode === 'playback' && !recordAndPlaybackModel.hasRecordedData}
+                className={`btn-left btn-play-pause ${playing ? 'playing' : ''}`}
+              >
                  {playing ? '❚❚' : '▶'}
-               </button>
+              </button>
               <button onClick={reset} className="btn-left btn-reset">Reset</button>
               <button 
                 onClick={clearRecordedData}
