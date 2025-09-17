@@ -1,7 +1,29 @@
 import './App-new-layout.css'
-import Simulation from './scene/MovingManScene'
-import Graphs from './components/Graphs'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
+import { OrthographicCamera, Text } from '@react-three/drei'
+import { Line } from 'react-chartjs-2'
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Tooltip,
+} from 'chart.js'
+import annotationPlugin from 'chartjs-plugin-annotation'
+import zoomPlugin from 'chartjs-plugin-zoom'
+
+// Register Chart.js plugins
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Tooltip,
+  annotationPlugin,
+  zoomPlugin
+)
 
 /**
  * MOVING MAN REACT SIMULATION
@@ -16,6 +38,441 @@ import { useState, useRef } from 'react'
  * - Real-time Graphs: Position, Velocity, Acceleration over time
  * - Timeline Scrubbing: Drag to control playback position
  */
+
+// ============================================================================
+// COMPONENT DEFINITIONS
+// ============================================================================
+
+/**
+ * 3D Sprite Component - The orange moving man
+ * Uses smooth interpolation between frames for fluid animation
+ */
+function Sprite({ position, prevPosition }) {
+  const spriteRef = useRef()
+  const accumulatorRef = useRef(0)
+  const FIXED_DT = 1 / 24
+
+  useFrame((state, delta) => {
+    accumulatorRef.current += delta
+    let alpha = accumulatorRef.current / FIXED_DT
+    if (alpha > 1) { alpha = 1 }
+    const x = prevPosition + (position - prevPosition) * alpha
+    if (spriteRef.current) {
+      spriteRef.current.position.x = x
+    }
+  })
+
+  return (
+    <sprite ref={spriteRef} scale={[0.8, 1.2, 1]} position={[position, 0, 0]}>
+      <spriteMaterial attach="material" color="orange" />
+    </sprite>
+  )
+}
+
+/**
+ * Ground Component - Creates the ruler and ground plane
+ * Shows meter markers and labels for position reference
+ */
+function Ground() {
+  // Create ruler markings for meters
+  const markers = []
+  const MARKER_RANGE = 20 // Show markers from -20 to +20 meters
+  
+  // Major markers (every 2 meters only)
+  for (let i = -MARKER_RANGE; i <= MARKER_RANGE; i++) {
+    // Only show markers every 2 meters (and 0)
+    if (i % 2 === 0) {
+      const markerHeight = 0.3
+      const markerWidth = 0.02
+      
+      markers.push(
+        <mesh key={`marker-${i}`} position={[i, -0.45 + markerHeight/2, 0]}>
+          <boxGeometry args={[markerWidth, markerHeight, 0.02]} />
+          <meshBasicMaterial color="#2d5016" />
+        </mesh>
+      )
+      
+      // Add text labels for markers (skip 0, it has red marker)
+      if (i !== 0) {
+        markers.push(
+          <Text 
+            key={`text-${i}`} 
+            position={[i, -0.75, 0.01]} // Position below the ground
+            fontSize={0.22} // 16px equivalent
+            color="#2d5016"
+            anchorX="center"
+            anchorY="middle"
+          >
+            {i}
+          </Text>
+        )
+      }
+    }
+  }
+  
+  return (
+    <group>
+      {/* Main ground - moved up */}
+      <mesh position={[0, -0.6, 0]}>
+        <planeGeometry args={[50, 0.1]} />
+        <meshBasicMaterial color="#4a7a4a" />
+      </mesh>
+      
+      {/* Ruler markings */}
+      {markers}
+      
+      {/* Center line (0 meter marker) - adjusted position */}
+      <mesh position={[0, -0.4, 0]}>
+        <boxGeometry args={[0.03, 0.4, 0.02]} />
+        <meshBasicMaterial color="#ff4444" />
+      </mesh>
+      
+      {/* Zero label at red center line */}
+      <Text 
+        position={[0, -0.75, 0.01]}
+        fontSize={0.22}
+        color="#ff4444"
+        anchorX="center"
+        anchorY="middle"
+      >
+        0 meters
+      </Text>
+    </group>
+  )
+}
+
+/**
+ * 3D Simulation Component - The main 3D scene
+ * Handles the physics loop and renders the 3D environment
+ */
+function Simulation({ position, velocity, acceleration, time, playing, onStep }) {
+  const [prevPosition, setPrevPosition] = useState(position)
+  const last = useRef(performance.now())
+  const accumulatorRef = useRef(0)
+  const FIXED_DT = 1 / 24 // Match Java: MovingManModel.DT
+  const MAX_STEPS_PER_FRAME = 5 // prevent spiral of death
+  
+  // Update prevPosition when position changes
+  useEffect(() => {
+    setPrevPosition(position)
+  }, [position])
+
+  useEffect(() => {
+    let raf
+    function loop(now) {
+      const frameSeconds = Math.min(0.1, (now - last.current) / 1000)
+      last.current = now
+      if (playing) {
+        accumulatorRef.current += frameSeconds
+        let steps = 0
+        while (accumulatorRef.current >= FIXED_DT && steps < MAX_STEPS_PER_FRAME) {
+          onStep(FIXED_DT)
+          accumulatorRef.current -= FIXED_DT
+          steps += 1
+        }
+      }
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [playing, onStep])
+
+  return (
+    <Canvas orthographic flat style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}>
+      <OrthographicCamera makeDefault position={[0, 0, 10]} zoom={60} />
+      <ambientLight intensity={1} />
+      <Ground />
+      <Sprite position={position} prevPosition={prevPosition} />
+    </Canvas>
+  )
+}
+
+/**
+ * Graphs Component - Displays position, velocity, and acceleration charts
+ * Features zoom, pan, and timeline scrubbing functionality
+ */
+function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, onSetPlaybackTime }) {
+  // Simple state
+  const [isDragging, setIsDragging] = useState(false)
+  const chartRefs = useRef([])
+  
+  // Simple function to format numbers
+  const formatNumber = (n) => {
+    const num = Number(n)
+    return Number.isFinite(num) ? num.toFixed(2) : n
+  }
+
+  // Simple function to build chart data
+  const buildChartData = (valueKey, color, backgroundColor) => {
+    const data = history.map(item => ({
+      x: item.t,
+      y: item[valueKey]
+    }))
+    
+    return {
+      datasets: [{
+        label: valueKey,
+        data: data,
+        borderColor: color,
+        backgroundColor: backgroundColor,
+        fill: false,
+        pointRadius: 0,
+        pointHoverRadius: 6,
+        pointHoverBackgroundColor: color,
+        pointHoverBorderColor: '#fff',
+        pointHoverBorderWidth: 2
+      }]
+    }
+  }
+
+  // Get the maximum time from recorded data
+  const getMaxTime = () => {
+    if (recordAndPlaybackModel.recordedStates && recordAndPlaybackModel.recordedStates.length > 0) {
+      return recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time
+    }
+    return history.length > 0 ? history[history.length - 1].t : 0
+  }
+
+  // Simple chart options with zoom and vertical line
+  const getChartOptions = (yLabel) => {
+    const maxTime = getMaxTime()
+    
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {
+          type: 'linear',
+          title: { display: true, text: 'Time (s)' },
+          grid: { color: '#e0e0e0' },
+          min: 0,
+          max: maxTime
+        },
+        y: {
+          type: 'linear',
+          title: { display: true, text: yLabel },
+          grid: { color: '#e0e0e0' }
+        }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          enabled: true,
+          intersect: false,
+          mode: 'index',
+          position: 'nearest',
+          callbacks: {
+            label: (ctx) => `${yLabel}: ${formatNumber(ctx.parsed.y)} m`,
+            afterLabel: (ctx) => `Time: ${formatNumber(ctx.parsed.x)} s`
+          }
+        },
+        // Add zoom and pan functionality with limits
+        zoom: {
+          limits: {
+            x: {
+              min: 0,
+              max: maxTime
+            }
+          },
+          zoom: {
+            wheel: { enabled: true },
+            pinch: { enabled: true },
+            mode: 'x'
+          },
+          pan: {
+            enabled: true,
+            mode: 'x',
+            limits: {
+              x: {
+                min: 0,
+                max: maxTime
+              }
+            }
+          }
+        },
+        // Add vertical line for timeline scrubbing
+        annotation: {
+          annotations: {
+            verticalLine: {
+              type: 'line',
+              xMin: currentTime,
+              xMax: currentTime,
+              borderColor: 'red',
+              borderWidth: 2,
+              label: {
+                content: `Time: ${formatNumber(currentTime)}s`,
+                enabled: true,
+                position: 'top'
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Simple mouse click handler for timeline
+  const handleChartClick = (event, chartInstance) => {
+    if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
+      const rect = chartInstance.canvas.getBoundingClientRect()
+      const x = event.clientX - rect.left
+      const timeValue = chartInstance.scales.x.getValueForPixel(x)
+      
+      // Simple time clamping
+      const maxTime = recordAndPlaybackModel.recordedStates?.length > 0 
+        ? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+        : 0
+      const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
+      
+      onSetPlaybackTime(clampedTime)
+    }
+  }
+
+  // Simple drag handler for vertical line
+  const handleMouseDown = (event, chartInstance) => {
+    if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
+      setIsDragging(true)
+      event.preventDefault()
+    }
+  }
+
+  const handleMouseMove = (event, chartInstance) => {
+    // Only move the line if we're actually dragging
+    if (isDragging && selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
+      const rect = chartInstance.canvas.getBoundingClientRect()
+      const x = event.clientX - rect.left
+      const timeValue = chartInstance.scales.x.getValueForPixel(x)
+      
+      const maxTime = recordAndPlaybackModel.recordedStates?.length > 0 
+        ? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+        : 0
+      const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
+      
+      onSetPlaybackTime(clampedTime)
+    }
+  }
+
+  const handleMouseUp = () => {
+    setIsDragging(false)
+  }
+
+  // Add event listeners for dragging
+  useEffect(() => {
+    const addEventListeners = () => {
+      chartRefs.current.forEach((chartRef) => {
+        if (chartRef && chartRef.canvas) {
+          // Remove any existing listeners first
+          if (chartRef._mouseDownHandler) {
+            chartRef.canvas.removeEventListener('mousedown', chartRef._mouseDownHandler)
+          }
+          if (chartRef._mouseMoveHandler) {
+            chartRef.canvas.removeEventListener('mousemove', chartRef._mouseMoveHandler)
+          }
+          if (chartRef._mouseUpHandler) {
+            chartRef.canvas.removeEventListener('mouseup', chartRef._mouseUpHandler)
+          }
+          if (chartRef._mouseLeaveHandler) {
+            chartRef.canvas.removeEventListener('mouseleave', chartRef._mouseLeaveHandler)
+          }
+          
+          // Create new handlers
+          chartRef._mouseDownHandler = (e) => handleMouseDown(e, chartRef)
+          chartRef._mouseMoveHandler = (e) => handleMouseMove(e, chartRef)
+          chartRef._mouseUpHandler = handleMouseUp
+          chartRef._mouseLeaveHandler = handleMouseUp
+          
+          // Add new listeners
+          chartRef.canvas.addEventListener('mousedown', chartRef._mouseDownHandler)
+          chartRef.canvas.addEventListener('mousemove', chartRef._mouseMoveHandler)
+          chartRef.canvas.addEventListener('mouseup', chartRef._mouseUpHandler)
+          chartRef.canvas.addEventListener('mouseleave', chartRef._mouseLeaveHandler)
+        }
+      })
+    }
+
+    // Add listeners after a short delay to ensure charts are ready
+    const timeoutId = setTimeout(addEventListeners, 100)
+
+    // Cleanup
+    return () => {
+      clearTimeout(timeoutId)
+      chartRefs.current.forEach((chartRef) => {
+        if (chartRef && chartRef.canvas) {
+          if (chartRef._mouseDownHandler) {
+            chartRef.canvas.removeEventListener('mousedown', chartRef._mouseDownHandler)
+          }
+          if (chartRef._mouseMoveHandler) {
+            chartRef.canvas.removeEventListener('mousemove', chartRef._mouseMoveHandler)
+          }
+          if (chartRef._mouseUpHandler) {
+            chartRef.canvas.removeEventListener('mouseup', chartRef._mouseUpHandler)
+          }
+          if (chartRef._mouseLeaveHandler) {
+            chartRef.canvas.removeEventListener('mouseleave', chartRef._mouseLeaveHandler)
+          }
+        }
+      })
+    }
+  }, [isDragging, selectedMode, recordAndPlaybackModel.hasRecordedData])
+
+  return (
+    <div style={{ backgroundColor: '#f5f5f5', padding: '20px', borderRadius: '8px' }}>
+      {/* Position Graph */}
+      <div style={{ 
+        height: '200px', 
+        marginBottom: '20px', 
+        backgroundColor: 'white', 
+        padding: '10px', 
+        borderRadius: '6px',
+        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+      }}>
+        <Line 
+          data={buildChartData('x', '#1976d2', 'rgba(25, 118, 210, 0.1)')} 
+          options={getChartOptions('Position (m)')}
+          onClick={handleChartClick}
+          ref={(ref) => { if (ref) chartRefs.current[0] = ref; }}
+        />
+      </div>
+      
+      {/* Velocity Graph */}
+      <div style={{ 
+        height: '200px', 
+        marginBottom: '20px', 
+        backgroundColor: 'white', 
+        padding: '10px', 
+        borderRadius: '6px',
+        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+      }}>
+        <Line 
+          data={buildChartData('v', '#d32f2f', 'rgba(211, 47, 47, 0.1)')} 
+          options={getChartOptions('Velocity (m/s)')}
+          onClick={handleChartClick}
+          ref={(ref) => { if (ref) chartRefs.current[1] = ref; }}
+        />
+      </div>
+      
+      {/* Acceleration Graph */}
+      <div style={{ 
+        height: '200px', 
+        backgroundColor: 'white', 
+        padding: '10px', 
+        borderRadius: '6px',
+        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+      }}>
+        <Line 
+          data={buildChartData('a', '#2e7d32', 'rgba(46, 125, 50, 0.1)')} 
+          options={getChartOptions('Acceleration (m/s²)')}
+          onClick={handleChartClick}
+          ref={(ref) => { if (ref) chartRefs.current[2] = ref; }}
+        />
+      </div>
+    </div>
+  )
+}
+
+// ============================================================================
+// MAIN APP COMPONENT
+// ============================================================================
 
 function App() {
   // ============================================================================
