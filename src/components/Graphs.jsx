@@ -1,5 +1,5 @@
 import { Line } from 'react-chartjs-2';
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import {
 	Chart as ChartJS,
 	CategoryScale,
@@ -11,6 +11,7 @@ import {
 	Legend,
 	Filler,
 } from 'chart.js';
+import annotationPlugin from 'chartjs-plugin-annotation';
 import zoomPlugin from 'chartjs-plugin-zoom';
 
 ChartJS.register(
@@ -22,6 +23,7 @@ ChartJS.register(
 	Tooltip,
 	Legend,
 	Filler,
+	annotationPlugin,
 	zoomPlugin
 );
 
@@ -55,7 +57,7 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 		};
 	};
 
-	// Simple chart options
+	// Simple chart options with zoom and vertical line
 	const getChartOptions = (yLabel) => {
 		return {
 			responsive: true,
@@ -79,6 +81,35 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 						label: (ctx) => `${yLabel}: ${formatNumber(ctx.parsed.y)}`,
 						afterLabel: (ctx) => `Time: ${formatNumber(ctx.parsed.x)} s`
 					}
+				},
+				// Add zoom and pan functionality
+				zoom: {
+					zoom: {
+						wheel: { enabled: true },
+						pinch: { enabled: true },
+						mode: 'x'
+					},
+					pan: {
+						enabled: true,
+						mode: 'x'
+					}
+				},
+				// Add vertical line for timeline scrubbing
+				annotation: {
+					annotations: {
+						verticalLine: {
+							type: 'line',
+							xMin: currentTime,
+							xMax: currentTime,
+							borderColor: 'red',
+							borderWidth: 2,
+							label: {
+								content: `Time: ${formatNumber(currentTime)}s`,
+								enabled: true,
+								position: 'top'
+							}
+						}
+					}
 				}
 			}
 		};
@@ -100,6 +131,93 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 			onSetPlaybackTime(clampedTime);
 		}
 	};
+
+	// Simple drag handler for vertical line
+	const handleMouseDown = (event, chartInstance) => {
+		if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
+			setIsDragging(true);
+			event.preventDefault();
+		}
+	};
+
+	const handleMouseMove = (event, chartInstance) => {
+		// Only move the line if we're actually dragging
+		if (isDragging && selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
+			const rect = chartInstance.canvas.getBoundingClientRect();
+			const x = event.clientX - rect.left;
+			const timeValue = chartInstance.scales.x.getValueForPixel(x);
+			
+			const maxTime = recordAndPlaybackModel.recordedStates?.length > 0 
+				? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+				: 0;
+			const clampedTime = Math.max(0, Math.min(maxTime, timeValue));
+			
+			onSetPlaybackTime(clampedTime);
+		}
+	};
+
+	const handleMouseUp = () => {
+		setIsDragging(false);
+	};
+
+	// Add event listeners for dragging
+	useEffect(() => {
+		const addEventListeners = () => {
+			chartRefs.current.forEach((chartRef) => {
+				if (chartRef && chartRef.canvas) {
+					// Remove any existing listeners first
+					if (chartRef._mouseDownHandler) {
+						chartRef.canvas.removeEventListener('mousedown', chartRef._mouseDownHandler);
+					}
+					if (chartRef._mouseMoveHandler) {
+						chartRef.canvas.removeEventListener('mousemove', chartRef._mouseMoveHandler);
+					}
+					if (chartRef._mouseUpHandler) {
+						chartRef.canvas.removeEventListener('mouseup', chartRef._mouseUpHandler);
+					}
+					if (chartRef._mouseLeaveHandler) {
+						chartRef.canvas.removeEventListener('mouseleave', chartRef._mouseLeaveHandler);
+					}
+					
+					// Create new handlers
+					chartRef._mouseDownHandler = (e) => handleMouseDown(e, chartRef);
+					chartRef._mouseMoveHandler = (e) => handleMouseMove(e, chartRef);
+					chartRef._mouseUpHandler = handleMouseUp;
+					chartRef._mouseLeaveHandler = handleMouseUp;
+					
+					// Add new listeners
+					chartRef.canvas.addEventListener('mousedown', chartRef._mouseDownHandler);
+					chartRef.canvas.addEventListener('mousemove', chartRef._mouseMoveHandler);
+					chartRef.canvas.addEventListener('mouseup', chartRef._mouseUpHandler);
+					chartRef.canvas.addEventListener('mouseleave', chartRef._mouseLeaveHandler);
+				}
+			});
+		};
+
+		// Add listeners after a short delay to ensure charts are ready
+		const timeoutId = setTimeout(addEventListeners, 100);
+
+		// Cleanup
+		return () => {
+			clearTimeout(timeoutId);
+			chartRefs.current.forEach((chartRef) => {
+				if (chartRef && chartRef.canvas) {
+					if (chartRef._mouseDownHandler) {
+						chartRef.canvas.removeEventListener('mousedown', chartRef._mouseDownHandler);
+					}
+					if (chartRef._mouseMoveHandler) {
+						chartRef.canvas.removeEventListener('mousemove', chartRef._mouseMoveHandler);
+					}
+					if (chartRef._mouseUpHandler) {
+						chartRef.canvas.removeEventListener('mouseup', chartRef._mouseUpHandler);
+					}
+					if (chartRef._mouseLeaveHandler) {
+						chartRef.canvas.removeEventListener('mouseleave', chartRef._mouseLeaveHandler);
+					}
+				}
+			});
+		};
+	}, [isDragging, selectedMode, recordAndPlaybackModel.hasRecordedData]);
 
 	return (
 		<div style={{ backgroundColor: '#f5f5f5', padding: '20px', borderRadius: '8px' }}>
