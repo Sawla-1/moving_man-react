@@ -1,30 +1,36 @@
 import { Line } from 'react-chartjs-2';
-import { useRef, useCallback, useEffect, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import {
 	Chart as ChartJS,
 	CategoryScale,
 	LinearScale,
 	PointElement,
 	LineElement,
-	Tooltip as ChartTooltip,
-	Legend as ChartLegend,
+	Title,
+	Tooltip,
+	Legend,
+	Filler,
 } from 'chart.js';
 import annotationPlugin from 'chartjs-plugin-annotation';
 import zoomPlugin from 'chartjs-plugin-zoom';
-import useSimStore from '../store/useSimStore';
+// No imports needed - using props
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ChartTooltip, ChartLegend, annotationPlugin, zoomPlugin);
+ChartJS.register(
+	CategoryScale,
+	LinearScale,
+	PointElement,
+	LineElement,
+	Title,
+	Tooltip,
+	Legend,
+	Filler,
+	annotationPlugin,
+	zoomPlugin
+);
 
-export function PositionVelocityAccelerationGraphs() {
-	// Use the appropriate history based on current mode (record vs playback)
-	const getCurrentHistory = useSimStore((s) => s.getCurrentHistory);
-	const history = getCurrentHistory();
-	
-	// Get current playback state for timeline indicator
-	const selectedMode = useSimStore((s) => s.selectedMode);
-	const recordAndPlaybackModel = useSimStore((s) => s.recordAndPlaybackModel);
-	const currentTime = useSimStore((s) => s.time);
-	const setPlaybackTime = useSimStore((s) => s.setPlaybackTime);
+export function PositionVelocityAccelerationGraphs({ history, selectedMode, recordAndPlaybackModel, currentTime, onSetPlaybackTime }) {
+	// Extract recordedStates from the recordAndPlaybackModel prop
+	const recordedStates = recordAndPlaybackModel.recordedStates || [];
 	
 	// Chart references for mouse event handling
 	const chartRefs = useRef([]);
@@ -102,25 +108,13 @@ export function PositionVelocityAccelerationGraphs() {
 			});
 			
 			// Clamp time to valid range
-			const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
-				? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+			const maxTime = recordedStates.length > 0 
+				? recordedStates[recordedStates.length - 1].time 
 				: 0;
 			const clampedTime = Math.max(0, Math.min(maxTime, newTime));
 			
-			// Update playback time
-			setPlaybackTime(clampedTime);
-			
-			// Update simulation state to show the recorded state at that time
-			const state = recordAndPlaybackModel.recordedStates.find(s => Math.abs(s.time - clampedTime) < 0.1);
-			if (state) {
-				useSimStore.setState({ 
-					position: state.position,
-					velocity: state.velocity,
-					acceleration: state.acceleration,
-					time: state.time,
-					prevPosition: state.position
-				});
-			}
+			// Update playback time via callback
+			onSetPlaybackTime(clampedTime);
 			
 			// Restore zoom states after a short delay to let Chart.js update
 			setTimeout(() => {
@@ -148,8 +142,7 @@ export function PositionVelocityAccelerationGraphs() {
 	};
 
 	// Build annotations object - include timeline indicator only during playback mode
-	// Use useCallback to make this function stable and access currentTime properly
-	const buildAnnotations = useCallback(() => {
+	const buildAnnotations = () => {
 		const annotations = {
 			zeroLine: {
 				type: 'line',
@@ -193,7 +186,7 @@ export function PositionVelocityAccelerationGraphs() {
 		}
 		
 		return annotations;
-	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, currentTime]);
+	};
 
 	const buildOptions = (yLabel, stepped = false) => {
 		return {
@@ -312,7 +305,7 @@ export function PositionVelocityAccelerationGraphs() {
 	};
 
 	// Enhanced mouse event handlers for timeline dragging with improved UX
-	const handleMouseDown = useCallback((event, chartInstance) => {
+	const handleMouseDown = (event, chartInstance) => {
 		if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData && !isDragging) {
 			const rect = chartInstance.canvas.getBoundingClientRect();
 			const x = event.clientX - rect.left;
@@ -362,8 +355,8 @@ export function PositionVelocityAccelerationGraphs() {
 							const moveRect = chartInstance.canvas.getBoundingClientRect();
 							const moveX = dragEvent.clientX - moveRect.left;
 							const newTimeValue = chartInstance.scales.x.getValueForPixel(moveX);
-							const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
-								? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+							const maxTime = recordedStates.length > 0 
+								? recordedStates[recordedStates.length - 1].time 
 								: 0;
 							const clampedTime = Math.max(0, Math.min(maxTime, newTimeValue));
 							handleTimelineScrub(clampedTime);
@@ -391,8 +384,8 @@ export function PositionVelocityAccelerationGraphs() {
 					
 					// If no movement detected, treat as a click-to-jump
 					if (!hasMoved) {
-						const maxTime = recordAndPlaybackModel.recordedStates.length > 0 
-							? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+						const maxTime = recordedStates.length > 0 
+							? recordedStates[recordedStates.length - 1].time 
 							: 0;
 						const clampedTime = Math.max(0, Math.min(maxTime, timeValue));
 						handleTimelineScrub(clampedTime);
@@ -405,10 +398,10 @@ export function PositionVelocityAccelerationGraphs() {
 			}
 			// If not near timeline, let Chart.js handle the event normally (pan, zoom, etc.)
 		}
-	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, handleTimelineScrub, isDragging]);
+	};
 	
 	// Mouse hover handler to show grab cursor when hovering over timeline
-	const handleChartMouseMove = useCallback((event, chartInstance) => {
+	const handleChartMouseMove = (event, chartInstance) => {
 		if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData && !isDragging) {
 			const rect = chartInstance.canvas.getBoundingClientRect();
 			const x = event.clientX - rect.left;
@@ -431,7 +424,7 @@ export function PositionVelocityAccelerationGraphs() {
 			}
 		}
 		// Don't set default cursor - let Chart.js manage it
-	}, [selectedMode, recordAndPlaybackModel.hasRecordedData, isDragging]);
+	};
 
 	return (
 		<>

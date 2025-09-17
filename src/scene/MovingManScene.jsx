@@ -1,11 +1,8 @@
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrthographicCamera, Text } from '@react-three/drei';
-import { useEffect, useRef } from 'react';
-import useSimStore from '../store/useSimStore';
+import { useEffect, useRef, useState } from 'react';
 
-function ManSprite() {
-	const position = useSimStore((s) => s.position);
-	const prevPosition = useSimStore((s) => s.prevPosition);
+function ManSprite({ position, prevPosition }) {
 	const spriteRef = useRef();
 	const accumulatorRef = useRef(0);
 	const FIXED_DT = 1 / 24;
@@ -95,13 +92,17 @@ function Ground() {
 	);
 }
 
-export function MovingManCanvas() {
-	const playing = useSimStore((s) => s.playing);
-	const step = useSimStore((s) => s.step);
+export function MovingManCanvas({ position, velocity, acceleration, time, playing, onStep }) {
+	const [prevPosition, setPrevPosition] = useState(position);
 	const last = useRef(performance.now());
 	const accumulatorRef = useRef(0);
 	const FIXED_DT = 1 / 24; // Match Java: MovingManModel.DT
 	const MAX_STEPS_PER_FRAME = 5; // prevent spiral of death
+	
+	// Update prevPosition when position changes
+	useEffect(() => {
+		setPrevPosition(position);
+	}, [position]);
 
 	useEffect(() => {
 		let raf;
@@ -112,7 +113,7 @@ export function MovingManCanvas() {
 				accumulatorRef.current += frameSeconds;
 				let steps = 0;
 				while (accumulatorRef.current >= FIXED_DT && steps < MAX_STEPS_PER_FRAME) {
-					step(FIXED_DT);
+					onStep(FIXED_DT);
 					accumulatorRef.current -= FIXED_DT;
 					steps += 1;
 				}
@@ -121,14 +122,14 @@ export function MovingManCanvas() {
 		}
 		raf = requestAnimationFrame(loop);
 		return () => cancelAnimationFrame(raf);
-	}, [playing, step]);
+	}, [playing, onStep]);
 
 	return (
 		<Canvas orthographic flat style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}>
 			<OrthographicCamera makeDefault position={[0, 0, 10]} zoom={60} />
 			<ambientLight intensity={1} />
 			<Ground />
-			<ManSprite />
+			<ManSprite position={position} prevPosition={prevPosition} />
 		</Canvas>
 	);
 }

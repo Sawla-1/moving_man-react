@@ -1,46 +1,96 @@
 import './App-new-layout.css'
 import { MovingManCanvas } from './scene/MovingManScene'
 import { PositionVelocityAccelerationGraphs } from './components/Graphs'
-import useSimStore from './store/useSimStore'
+import { useState, useRef } from 'react'
 
 function App() {
-  const playing = useSimStore((s) => s.playing)
-  const reset = useSimStore((s) => s.reset)
-  const setAcceleration = useSimStore((s) => s.setAcceleration)
-  const acceleration = useSimStore((s) => s.acceleration)
-  const setVelocity = useSimStore((s) => s.setVelocity)
-  const velocity = useSimStore((s) => s.velocity)
-  const setPosition = useSimStore((s) => s.setPosition)
-  const position = useSimStore((s) => s.position)
-  const time = useSimStore((s) => s.time)
+  // Basic simulation state
+  const [position, setPosition] = useState(0)
+  const [velocity, setVelocity] = useState(0)
+  const [acceleration, setAcceleration] = useState(0)
+  const [time, setTime] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [selectedMode, setSelectedMode] = useState('record')
   
-  // Record and playback controls
-  const recordAndPlaybackModel = useSimStore((s) => s.recordAndPlaybackModel)
-  const selectedMode = useSimStore((s) => s.selectedMode)
-  const setMode = useSimStore((s) => s.setMode)
-  const togglePlayPause = useSimStore((s) => s.togglePlayPause)
-  const setPlaybackTime = useSimStore((s) => s.setPlaybackTime)
+  // Simple data arrays
+  const [liveHistory, setLiveHistory] = useState([{ t: 0, x: 0, v: 0, a: 0 }])
+  const [playbackHistory, setPlaybackHistory] = useState([])
+  const [recordedStates, setRecordedStates] = useState([])
+  
+  // Simple flags
+  const [isRecording, setIsRecording] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [playbackTime, setPlaybackTime] = useState(0)
+  
+  // Refs for tracking
+  const currentPlaybackIndex = useRef(0)
+  // Simple functions
+  const reset = () => {
+    setPosition(0)
+    setVelocity(0)
+    setAcceleration(0)
+    setTime(0)
+    setPlaying(false)
+    setLiveHistory([{ t: 0, x: 0, v: 0, a: 0 }])
+    setPlaybackHistory([])
+    setRecordedStates([])
+    setIsRecording(false)
+    setIsPlaying(false)
+    setPlaybackTime(0)
+    setSelectedMode('record')
+    currentPlaybackIndex.current = 0
+  }
+
+  const togglePlayPause = () => {
+    if (playing) {
+      setPlaying(false)
+      setIsRecording(false)
+      setIsPlaying(false)
+    } else {
+      setPlaying(true)
+      if (selectedMode === 'record') {
+        setIsRecording(true)
+      } else if (selectedMode === 'playback' && recordedStates.length > 0) {
+        setIsPlaying(true)
+      }
+    }
+  }
+
+  const setMode = (mode) => {
+    setSelectedMode(mode)
+    if (mode === 'playback' && recordedStates.length > 0) {
+      setPlaybackHistory(recordedStates.map(state => ({
+        t: state.time,
+        x: state.position,
+        v: state.velocity,
+        a: state.acceleration
+      })))
+      currentPlaybackIndex.current = 0
+      setPlaybackTime(0)
+    }
+  }
+
   const clearRecordedData = () => {
-    // Clear recorded data like Java version:
-    // - Reset time to 0
-    // - Clear recorded data and graphs
-    // - Keep current position, velocity, acceleration values
-    recordAndPlaybackModel.clearHistory()
-    
-    // Reset time to 0 but keep current p/v/a values
-    const currentState = useSimStore.getState()
-    useSimStore.setState({
-      time: 0,
-      prevPosition: currentState.position, // Keep current position
-      liveHistory: [{ 
-        t: 0, 
-        x: currentState.position,    // Start graph from current position
-        v: currentState.velocity,    // Start graph from current velocity  
-        a: currentState.acceleration // Start graph from current acceleration
-      }],
-      playbackHistory: [], // Clear playback history
-      selectedMode: 'record' // Switch back to record mode
-    })
+    setRecordedStates([])
+    setPlaybackHistory([])
+    setPlaybackTime(0)
+    setTime(0)
+    setLiveHistory([{ 
+      t: 0, 
+      x: position,
+      v: velocity,
+      a: acceleration
+    }])
+    setSelectedMode('record')
+    currentPlaybackIndex.current = 0
+  }
+
+  // Simple object for compatibility
+  const recordAndPlaybackModel = {
+    hasRecordedData: recordedStates.length > 0,
+    isRecording,
+    isPlaying,
+    clearHistory: clearRecordedData
   }
   
   const fmt = (n) => Number(n).toPrecision(2)
@@ -53,7 +103,60 @@ function App() {
     <div className="app-container-new">
       {/* Simulation Display - Full Width */}
       <div className="simulation-full-width">
-        <MovingManCanvas />
+        <MovingManCanvas 
+          position={position}
+          velocity={velocity}
+          acceleration={acceleration}
+          time={time}
+          playing={playing}
+          onStep={(dt) => {
+            if (isPlaying && selectedMode === 'playback') {
+              // Simple playback - just advance time and find closest state
+              const newTime = playbackTime + dt
+              const maxTime = recordedStates.length > 0 ? recordedStates[recordedStates.length - 1].time : 0
+              
+              if (newTime >= maxTime) {
+                // End of playback
+                const lastState = recordedStates[recordedStates.length - 1]
+                setPosition(lastState.position)
+                setVelocity(lastState.velocity)
+                setAcceleration(lastState.acceleration)
+                setTime(lastState.time)
+                setPlaying(false)
+                setIsPlaying(false)
+              } else {
+                // Find closest state
+                let closest = recordedStates[0]
+                for (let state of recordedStates) {
+                  if (Math.abs(state.time - newTime) < Math.abs(closest.time - newTime)) {
+                    closest = state
+                  }
+                }
+                setPosition(closest.position)
+                setVelocity(closest.velocity)
+                setAcceleration(closest.acceleration)
+                setTime(newTime)
+                setPlaybackTime(newTime)
+              }
+            } else {
+              // Simple recording - basic physics
+              const newVelocity = velocity + acceleration * dt
+              const avgVelocity = (velocity + newVelocity) / 2
+              const newPosition = position + avgVelocity * dt
+              const newTime = time + dt
+              
+              setPosition(newPosition)
+              setVelocity(newVelocity)
+              setTime(newTime)
+              
+              if (isRecording) {
+                setRecordedStates(prev => [...prev, { time: newTime, position: newPosition, velocity: newVelocity, acceleration }])
+              }
+              
+              setLiveHistory(prev => [...prev, { t: newTime, x: newPosition, v: newVelocity, a: acceleration }])
+            }
+          }}
+        />
         {/* Position, Velocity, Acceleration - Horizontal at top-left */}
         <div className="values-overlay-left">
           <div className="value-item x-value">
@@ -195,7 +298,26 @@ function App() {
         
         {/* Right Side - Graphs Only */}
         <div className="right-content">
-          <PositionVelocityAccelerationGraphs />
+          <PositionVelocityAccelerationGraphs 
+            history={selectedMode === 'playback' ? playbackHistory : liveHistory}
+            selectedMode={selectedMode}
+            recordAndPlaybackModel={{
+              ...recordAndPlaybackModel,
+              recordedStates: recordedStates
+            }}
+            currentTime={time}
+            onSetPlaybackTime={(newTime) => {
+              setPlaybackTime(newTime)
+              // Find closest recorded state
+              const closestState = recordedStates.find(s => Math.abs(s.time - newTime) < 0.1)
+              if (closestState) {
+                setPosition(closestState.position)
+                setVelocity(closestState.velocity)
+                setAcceleration(closestState.acceleration)
+                setTime(closestState.time)
+              }
+            }}
+          />
         </div>
       </div>
     </div>
