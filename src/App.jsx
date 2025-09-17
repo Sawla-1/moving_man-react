@@ -884,13 +884,13 @@ function App() {
           <div className="buttons-left">
             <h4>Controls</h4>
             <div className="button-group">
-              <button 
-                onClick={togglePlayPause}
-                disabled={selectedMode === 'playback' && !recordAndPlaybackModel.hasRecordedData}
-                className={`btn-left btn-play-pause ${playing ? 'playing' : ''}`}
-              >
-                {playing ? 'Pause' : 'Play'}
-              </button>
+               <button 
+                 onClick={togglePlayPause}
+                 disabled={selectedMode === 'playback' && !recordAndPlaybackModel.hasRecordedData}
+                 className={`btn-left btn-play-pause ${playing ? 'playing' : ''}`}
+               >
+                 {playing ? '❚❚' : '▶'}
+               </button>
               <button onClick={reset} className="btn-left btn-reset">Reset</button>
               <button 
                 onClick={clearRecordedData}
