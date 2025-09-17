@@ -6,10 +6,7 @@ import {
 	LinearScale,
 	PointElement,
 	LineElement,
-	Title,
 	Tooltip,
-	Legend,
-	Filler,
 } from 'chart.js';
 import annotationPlugin from 'chartjs-plugin-annotation';
 import zoomPlugin from 'chartjs-plugin-zoom';
@@ -19,10 +16,7 @@ ChartJS.register(
 	LinearScale,
 	PointElement,
 	LineElement,
-	Title,
 	Tooltip,
-	Legend,
-	Filler,
 	annotationPlugin,
 	zoomPlugin
 );
@@ -51,7 +45,7 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 				data: data,
 				borderColor: color,
 				backgroundColor: backgroundColor,
-				fill: true,
+				fill: false,
 				pointRadius: 0,
 				pointHoverRadius: 6,
 				pointHoverBackgroundColor: color,
@@ -98,7 +92,7 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 					mode: 'index',
 					position: 'nearest',
 					callbacks: {
-						label: (ctx) => `${yLabel}: ${formatNumber(ctx.parsed.y)}`,
+						label: (ctx) => `${yLabel}: ${formatNumber(ctx.parsed.y)} m`,
 						afterLabel: (ctx) => `Time: ${formatNumber(ctx.parsed.x)} s`
 					}
 				},
