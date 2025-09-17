@@ -57,8 +57,18 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 		};
 	};
 
+	// Get the maximum time from recorded data
+	const getMaxTime = () => {
+		if (recordAndPlaybackModel.recordedStates && recordAndPlaybackModel.recordedStates.length > 0) {
+			return recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time;
+		}
+		return history.length > 0 ? history[history.length - 1].t : 0;
+	};
+
 	// Simple chart options with zoom and vertical line
 	const getChartOptions = (yLabel) => {
+		const maxTime = getMaxTime();
+		
 		return {
 			responsive: true,
 			maintainAspectRatio: false,
@@ -66,7 +76,9 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 				x: {
 					type: 'linear',
 					title: { display: true, text: 'Time (s)' },
-					grid: { color: '#e0e0e0' }
+					grid: { color: '#e0e0e0' },
+					min: 0,
+					max: maxTime
 				},
 				y: {
 					type: 'linear',
@@ -82,8 +94,14 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 						afterLabel: (ctx) => `Time: ${formatNumber(ctx.parsed.x)} s`
 					}
 				},
-				// Add zoom and pan functionality
+				// Add zoom and pan functionality with limits
 				zoom: {
+					limits: {
+						x: {
+							min: 0,
+							max: maxTime
+						}
+					},
 					zoom: {
 						wheel: { enabled: true },
 						pinch: { enabled: true },
@@ -91,7 +109,13 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
 					},
 					pan: {
 						enabled: true,
-						mode: 'x'
+						mode: 'x',
+						limits: {
+							x: {
+								min: 0,
+								max: maxTime
+							}
+						}
 					}
 				},
 				// Add vertical line for timeline scrubbing
