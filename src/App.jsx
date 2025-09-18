@@ -333,26 +333,33 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
     }
   }
 
-  // Drag handlers for timeline scrubbing
-  const handleMouseDown = (event, chart) => {
-    if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
+  // Event Delegation approach - much simpler!
+  const handleMouseDown = (event) => {
+    // Only start dragging if clicking on a canvas and in playback mode
+    if (event.target.tagName === 'CANVAS' && selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
       setIsDragging(true)
       event.preventDefault()
     }
   }
 
-  const handleMouseMove = (event, chart) => {
+  const handleMouseMove = (event) => {
     if (isDragging && selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
-      const rect = chart.canvas.getBoundingClientRect()
-      const x = event.clientX - rect.left
-      const timeValue = chart.scales.x.getValueForPixel(x)
+      // Find the chart that was clicked
+      const canvas = event.target
+      const chart = chartRefs.current.find(ref => ref && ref.canvas === canvas)
       
-      const maxTime = recordAndPlaybackModel.recordedStates?.length > 0 
-        ? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
-        : 0
-      const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
-      
-      onSetPlaybackTime(clampedTime)
+      if (chart) {
+        const rect = canvas.getBoundingClientRect()
+        const x = event.clientX - rect.left
+        const timeValue = chart.scales.x.getValueForPixel(x)
+        
+        const maxTime = recordAndPlaybackModel.recordedStates?.length > 0 
+          ? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
+          : 0
+        const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
+        
+        onSetPlaybackTime(clampedTime)
+      }
     }
   }
 
@@ -360,65 +367,14 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
     setIsDragging(false)
   }
 
-  // Add drag event listeners
-  useEffect(() => {
-    const addDragListeners = () => {
-      chartRefs.current.forEach((chartRef) => {
-        if (chartRef && chartRef.canvas) {
-          // Remove existing listeners first
-          if (chartRef._mouseDownHandler) {
-            chartRef.canvas.removeEventListener('mousedown', chartRef._mouseDownHandler)
-          }
-          if (chartRef._mouseMoveHandler) {
-            chartRef.canvas.removeEventListener('mousemove', chartRef._mouseMoveHandler)
-          }
-          if (chartRef._mouseUpHandler) {
-            chartRef.canvas.removeEventListener('mouseup', chartRef._mouseUpHandler)
-          }
-          if (chartRef._mouseLeaveHandler) {
-            chartRef.canvas.removeEventListener('mouseleave', chartRef._mouseLeaveHandler)
-          }
-          
-          // Create new handlers
-          chartRef._mouseDownHandler = (e) => handleMouseDown(e, chartRef)
-          chartRef._mouseMoveHandler = (e) => handleMouseMove(e, chartRef)
-          chartRef._mouseUpHandler = handleMouseUp
-          chartRef._mouseLeaveHandler = handleMouseUp
-          
-          // Add new listeners
-          chartRef.canvas.addEventListener('mousedown', chartRef._mouseDownHandler)
-          chartRef.canvas.addEventListener('mousemove', chartRef._mouseMoveHandler)
-          chartRef.canvas.addEventListener('mouseup', chartRef._mouseUpHandler)
-          chartRef.canvas.addEventListener('mouseleave', chartRef._mouseLeaveHandler)
-        }
-      })
-    }
-
-    const timeoutId = setTimeout(addDragListeners, 100)
-
-    return () => {
-      clearTimeout(timeoutId)
-      chartRefs.current.forEach((chartRef) => {
-        if (chartRef && chartRef.canvas) {
-          if (chartRef._mouseDownHandler) {
-            chartRef.canvas.removeEventListener('mousedown', chartRef._mouseDownHandler)
-          }
-          if (chartRef._mouseMoveHandler) {
-            chartRef.canvas.removeEventListener('mousemove', chartRef._mouseMoveHandler)
-          }
-          if (chartRef._mouseUpHandler) {
-            chartRef.canvas.removeEventListener('mouseup', chartRef._mouseUpHandler)
-          }
-          if (chartRef._mouseLeaveHandler) {
-            chartRef.canvas.removeEventListener('mouseleave', chartRef._mouseLeaveHandler)
-          }
-        }
-      })
-    }
-  }, [isDragging, selectedMode, recordAndPlaybackModel.hasRecordedData, onSetPlaybackTime])
-
   return (
-    <div style={{ backgroundColor: '#f5f5f5', padding: '20px', borderRadius: '8px' }}>
+    <div 
+      style={{ backgroundColor: '#f5f5f5', padding: '20px', borderRadius: '8px' }}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+    >
       {/* Position Graph */}
       <div style={{ 
         height: '200px', 
