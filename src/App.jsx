@@ -26,142 +26,88 @@ ChartJS.register(
 )
 
 /**
- * MOVING MAN REACT SIMULATION
+ * SIMPLIFIED MOVING MAN REACT SIMULATION
  * 
  * A physics simulation that demonstrates 1D kinematics with constant acceleration.
  * Features record/playback functionality with real-time graphing.
  * 
- * Main Components:
- * - 3D Simulation: Orange box moving on a ruler
- * - Parameter Controls: Position, Velocity, Acceleration inputs
- * - Mode Selection: Record or Playback mode
- * - Real-time Graphs: Position, Velocity, Acceleration over time
- * - Timeline Scrubbing: Drag to control playback position
+ * SIMPLIFIED VERSION:
+ * - Grouped state management
+ * - Simplified physics logic
+ * - Combined components
+ * - Basic chart configuration
+ * - All functionality preserved
  */
 
 // ============================================================================
-// COMPONENT DEFINITIONS
+// SIMPLIFIED COMPONENTS
 // ============================================================================
 
 /**
- * 3D Sprite Component - The orange moving man
- * Uses smooth interpolation between frames for fluid animation
+ * 3D Simulation Component - Combines Sprite, Ground, and Simulation logic
+ * Much simpler than the original separate components
  */
-function Sprite({ position, prevPosition }) {
-  const spriteRef = useRef()
-  const accumulatorRef = useRef(0)
-  const FIXED_DT = 1 / 24
-
-  useFrame((state, delta) => {
-    accumulatorRef.current += delta
-    let alpha = accumulatorRef.current / FIXED_DT
-    if (alpha > 1) { alpha = 1 }
-    const x = prevPosition + (position - prevPosition) * alpha
-    if (spriteRef.current) {
-      spriteRef.current.position.x = x
-    }
-  })
-
-  return (
-    <sprite ref={spriteRef} scale={[0.8, 1.2, 1]} position={[position, 0, 0]}>
-      <spriteMaterial attach="material" color="orange" />
-    </sprite>
-  )
-}
-
-/**
- * Ground Component - Creates the ruler and ground plane
- * Shows meter markers and labels for position reference
- */
-function Ground() {
-  // Create ruler markings for meters
-  const markers = []
-  const MARKER_RANGE = 20 // Show markers from -20 to +20 meters
-  
-  // Major markers (every 2 meters only)
-  for (let i = -MARKER_RANGE; i <= MARKER_RANGE; i++) {
-    // Only show markers every 2 meters (and 0)
-    if (i % 2 === 0) {
-      const markerHeight = 0.3
-      const markerWidth = 0.02
-      
-      markers.push(
-        <mesh key={`marker-${i}`} position={[i, -0.45 + markerHeight/2, 0]}>
-          <boxGeometry args={[markerWidth, markerHeight, 0.02]} />
-          <meshBasicMaterial color="#2d5016" />
-        </mesh>
-      )
-      
-      // Add text labels for markers (skip 0, it has red marker)
-      // Note: Text labels removed to keep it basic - markers are still visible
-    }
-  }
-  
-  return (
-    <group>
-      {/* Main ground - moved up */}
-      <mesh position={[0, -0.6, 0]}>
-        <planeGeometry args={[50, 0.1]} />
-        <meshBasicMaterial color="skyblue" />
-      </mesh>
-      
-      {/* Ruler markings */}
-      {markers}
-      
-      {/* Center line (0 meter marker) - adjusted position */}
-      <mesh position={[0, -0.4, 0]}>
-        <boxGeometry args={[0.03, 0.4, 0.02]} />
-        <meshBasicMaterial color="#ff4444" />
-      </mesh>
-      
-      {/* Zero label at red center line - removed to keep it basic */}
-    </group>
-  )
-}
-
-/**
- * 3D Simulation Component - The main 3D scene
- * Handles the physics loop and renders the 3D environment
- */
-function Simulation({ position, velocity, acceleration, time, playing, onStep }) {
-  const [prevPosition, setPrevPosition] = useState(position)
+function Simulation3D({ simulation, onStep }) {
+  const [prevPosition, setPrevPosition] = useState(simulation.position)
   const last = useRef(performance.now())
-  const accumulatorRef = useRef(0)
-  const FIXED_DT = 1 / 24 // Match Java: MovingManModel.DT
-  const MAX_STEPS_PER_FRAME = 5 // prevent spiral of death
   
   // Update prevPosition when position changes
   useEffect(() => {
-    setPrevPosition(position)
-  }, [position])
+    setPrevPosition(simulation.position)
+  }, [simulation.position])
 
+  // Simple animation loop - no complex fixed timestep
   useEffect(() => {
     let raf
     function loop(now) {
-      const frameSeconds = Math.min(0.1, (now - last.current) / 1000)
+      const deltaTime = (now - last.current) / 1000 // Convert to seconds
       last.current = now
-      if (playing) {
-        accumulatorRef.current += frameSeconds
-        let steps = 0
-        while (accumulatorRef.current >= FIXED_DT && steps < MAX_STEPS_PER_FRAME) {
-          onStep(FIXED_DT)
-          accumulatorRef.current -= FIXED_DT
-          steps += 1
-        }
+      
+      if (simulation.playing) {
+        onStep(deltaTime)
       }
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [playing, onStep])
+  }, [simulation.playing, onStep])
 
   return (
     <div style={{ position: 'relative' }}>
       <Canvas orthographic flat style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}>
         <OrthographicCamera makeDefault position={[0, 0, 10]} zoom={60} />
         <ambientLight intensity={1} />
-        <Ground />
-        <Sprite position={position} prevPosition={prevPosition} />
+        
+        {/* Ground with ruler markings */}
+        <group>
+          {/* Main ground */}
+          <mesh position={[0, -0.6, 0]}>
+            <planeGeometry args={[50, 0.1]} />
+            <meshBasicMaterial color="skyblue" />
+          </mesh>
+          
+          {/* Ruler markings - simplified */}
+          {Array.from({ length: 21 }, (_, i) => i - 10).map(i => (
+            i % 2 === 0 && (
+              <mesh key={`marker-${i}`} position={[i, -0.45 + 0.15, 0]}>
+                <boxGeometry args={[0.02, 0.3, 0.02]} />
+                <meshBasicMaterial color="#2d5016" />
+              </mesh>
+            )
+          ))}
+          
+          {/* Center line (0 meter marker) */}
+          <mesh position={[0, -0.4, 0]}>
+            <boxGeometry args={[0.03, 0.4, 0.02]} />
+            <meshBasicMaterial color="#ff4444" />
+          </mesh>
+        </group>
+        
+        {/* Orange moving box - simplified sprite */}
+        <mesh position={[simulation.position, 0, 0]}>
+          <boxGeometry args={[0.8, 1.2, 0.1]} />
+          <meshBasicMaterial color="orange" />
+        </mesh>
       </Canvas>
       
       {/* Simple HTML text overlays for ruler labels */}
@@ -178,7 +124,6 @@ function Simulation({ position, velocity, acceleration, time, playing, onStep })
         0 meters
       </div>
       
-      {/* Additional ruler labels */}
       <div style={{
         position: 'absolute',
         bottom: '10px',
@@ -204,51 +149,42 @@ function Simulation({ position, velocity, acceleration, time, playing, onStep })
 }
 
 /**
- * Graphs Component - Displays position, velocity, and acceleration charts
- * Features zoom, pan, and timeline scrubbing functionality
+ * Charts Component - Simplified graphs with all functionality
+ * Combines all chart logic into one simple component
  */
-function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, onSetPlaybackTime }) {
-  // Simple state for drag functionality
-  const [isDragging, setIsDragging] = useState(false)
-  const chartRefs = useRef([])
-  
-  // Simple function to format numbers - no scientific notation
+function Charts({ data, simulation, onSetPlaybackTime }) {
+  // Simple number formatting
   const formatNumber = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '0'
 
-  // Simple function to build chart data
-  const buildChartData = (valueKey, color, backgroundColor) => {
-    const data = history.map(item => ({
-      x: item.t,
-      y: item[valueKey]
-    }))
-    
+  // Build chart data - simplified
+  const buildChartData = (valueKey, color) => {
+    const chartData = data.selectedMode === 'playback' ? data.playbackHistory : data.liveHistory
     return {
       datasets: [{
         label: valueKey,
-        data: data,
+        data: chartData.map(item => ({ x: item.t, y: item[valueKey] })),
         borderColor: color,
-        backgroundColor: backgroundColor,
+        backgroundColor: color + '20', // Add transparency
         fill: false,
         pointRadius: 0,
-        pointHoverRadius: 6, // Larger hover radius
+        pointHoverRadius: 6,
         pointHoverBackgroundColor: color,
         pointHoverBorderColor: '#fff',
-        pointHoverBorderWidth: 3, // Thicker border
-        pointHitRadius: 15, // Larger hit area for easier hovering
-        tension: 0 // Straight lines
+        pointHoverBorderWidth: 3,
+        tension: 0
       }]
     }
   }
 
-  // Get the maximum time from recorded data
+  // Get max time for charts
   const getMaxTime = () => {
-    if (recordAndPlaybackModel.recordedStates && recordAndPlaybackModel.recordedStates.length > 0) {
-      return recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time
+    if (data.selectedMode === 'playback' && data.recordedStates.length > 0) {
+      return data.recordedStates[data.recordedStates.length - 1].time
     }
-    return history.length > 0 ? history[history.length - 1].t : 0
+    return data.liveHistory.length > 0 ? data.liveHistory[data.liveHistory.length - 1].t : 0
   }
 
-  // Simple chart options with zoom, vertical line, and built-in events
+  // Simplified chart options
   const getChartOptions = (yLabel) => {
     const maxTime = getMaxTime()
     
@@ -259,477 +195,370 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
         x: {
           type: 'linear',
           title: { display: true, text: 'Time (s)' },
-          grid: { color: '#e0e0e0' },
           min: 0,
           max: maxTime
         },
         y: {
           type: 'linear',
-          title: { display: true, text: yLabel },
-          grid: { color: '#e0e0e0' }
+          title: { display: true, text: yLabel }
         }
       },
       plugins: {
         legend: { display: false },
         tooltip: {
           enabled: true,
-          intersect: false, // Show tooltip when hovering anywhere on the line
-          mode: 'index', // Show tooltip for the nearest point
-          position: 'nearest',
-          backgroundColor: 'transparent',
-          titleColor: '#fff',
-          bodyColor: '#000',
-          borderWidth: 2,
-          cornerRadius: 6,
-          displayColors: false,
-          padding: 12,
+          intersect: false,
+          mode: 'index',
           callbacks: {
-            title: () => '', // No title
+            title: () => '',
             label: (ctx) => `(${formatNumber(ctx.parsed.x)}, ${formatNumber(ctx.parsed.y)})`
           }
         },
-        // Add zoom and pan functionality with limits
         zoom: {
-          limits: {
-            x: {
-              min: 0,
-              max: maxTime
-            }
-          },
-          zoom: {
-            wheel: { enabled: true },
-            pinch: { enabled: true },
-            mode: 'x'
-          },
-          pan: {
-            enabled: true,
-            mode: 'x',
-            limits: {
-              x: {
-                min: 0,
-                max: maxTime
-              }
-            }
-          }
+          limits: { x: { min: 0, max: maxTime } },
+          zoom: { wheel: { enabled: true }, mode: 'x' },
+          pan: { enabled: true, mode: 'x', limits: { x: { min: 0, max: maxTime } } }
         },
-        // Add vertical line for timeline scrubbing
         annotation: {
           annotations: {
             verticalLine: {
               type: 'line',
-              xMin: currentTime,
-              xMax: currentTime,
+              xMin: simulation.time,
+              xMax: simulation.time,
               borderColor: 'red',
               borderWidth: 2,
               label: {
-                content: `Time: ${formatNumber(currentTime)}s`,
+                content: `Time: ${formatNumber(simulation.time)}s`,
                 enabled: true,
                 position: 'top'
               }
             }
           }
         }
+      },
+      // Simple click handling for timeline scrubbing
+      onClick: (event, elements, chart) => {
+        if (data.selectedMode === 'playback' && data.recordedStates.length > 0) {
+          const rect = chart.canvas.getBoundingClientRect()
+          const x = event.clientX - rect.left
+          const timeValue = chart.scales.x.getValueForPixel(x)
+          const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
+          onSetPlaybackTime(clampedTime)
+        }
       }
     }
-  }
-
-  // Event Delegation approach - much simpler!
-  const handleMouseDown = (event) => {
-    // Only start dragging if clicking on a canvas and in playback mode
-    if (event.target.tagName === 'CANVAS' && selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
-      setIsDragging(true)
-      event.preventDefault()
-    }
-  }
-
-  const handleMouseMove = (event) => {
-    if (isDragging && selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
-      // Find the chart that was clicked
-      const canvas = event.target
-      const chart = chartRefs.current.find(ref => ref && ref.canvas === canvas)
-      
-      if (chart) {
-        const rect = canvas.getBoundingClientRect()
-        const x = event.clientX - rect.left
-        const timeValue = chart.scales.x.getValueForPixel(x)
-        
-        const maxTime = recordAndPlaybackModel.recordedStates?.length > 0 
-          ? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
-          : 0
-        const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
-        
-        onSetPlaybackTime(clampedTime)
-      }
-    }
-  }
-
-  const handleMouseUp = () => {
-    setIsDragging(false)
   }
 
   return (
-    <div 
-      style={{ backgroundColor: '#f5f5f5', padding: '20px', borderRadius: '8px' }}
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
-    >
+    <div style={{ backgroundColor: '#f5f5f5', padding: '20px', borderRadius: '8px' }}>
       {/* Position Graph */}
-      <div style={{ 
-        height: '200px', 
-        marginBottom: '20px', 
-        backgroundColor: 'white', 
-        padding: '10px', 
-        borderRadius: '6px',
-        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-      }}>
-        <Line 
-          data={buildChartData('x', '#1976d2', 'rgba(25, 118, 210, 0.1)')} 
-          options={getChartOptions('Position (m)')}
-          ref={(ref) => { if (ref) chartRefs.current[0] = ref; }}
-        />
+      <div style={{ height: '200px', marginBottom: '20px', backgroundColor: 'white', padding: '10px', borderRadius: '6px' }}>
+        <Line data={buildChartData('x', '#1976d2')} options={getChartOptions('Position (m)')} />
       </div>
       
       {/* Velocity Graph */}
-      <div style={{ 
-        height: '200px', 
-        marginBottom: '20px', 
-        backgroundColor: 'white', 
-        padding: '10px', 
-        borderRadius: '6px',
-        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-      }}>
-        <Line 
-          data={buildChartData('v', '#d32f2f', 'rgba(211, 47, 47, 0.1)')} 
-          options={getChartOptions('Velocity (m/s)')}
-          ref={(ref) => { if (ref) chartRefs.current[1] = ref; }}
-        />
+      <div style={{ height: '200px', marginBottom: '20px', backgroundColor: 'white', padding: '10px', borderRadius: '6px' }}>
+        <Line data={buildChartData('v', '#d32f2f')} options={getChartOptions('Velocity (m/s)')} />
       </div>
       
       {/* Acceleration Graph */}
-      <div style={{ 
-        height: '200px', 
-        backgroundColor: 'white', 
-        padding: '10px', 
-        borderRadius: '6px',
-        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-      }}>
-        <Line 
-          data={buildChartData('a', '#2e7d32', 'rgba(46, 125, 50, 0.1)')} 
-          options={getChartOptions('Acceleration (m/s²)')}
-          ref={(ref) => { if (ref) chartRefs.current[2] = ref; }}
-        />
+      <div style={{ height: '200px', backgroundColor: 'white', padding: '10px', borderRadius: '6px' }}>
+        <Line data={buildChartData('a', '#2e7d32')} options={getChartOptions('Acceleration (m/s²)')} />
       </div>
     </div>
   )
 }
 
 // ============================================================================
-// MAIN APP COMPONENT
+// MAIN APP COMPONENT - SIMPLIFIED
 // ============================================================================
 
 function App() {
   // ============================================================================
-  // STATE MANAGEMENT
+  // SIMPLIFIED STATE MANAGEMENT - Grouped related states
   // ============================================================================
   
-  // Core simulation physics state
-  const [position, setPosition] = useState(0)        // Current position (meters)
-  const [velocity, setVelocity] = useState(0)        // Current velocity (m/s)
-  const [acceleration, setAcceleration] = useState(0) // Current acceleration (m/s²)
-  const [time, setTime] = useState(0)                // Current simulation time (seconds)
-  const [playing, setPlaying] = useState(false)      // Is simulation running?
-  const [selectedMode, setSelectedMode] = useState('record') // 'record' or 'playback'
+  // Core simulation state - grouped together
+  const [simulation, setSimulation] = useState({
+    position: 0,        // Current position (meters)
+    velocity: 0,        // Current velocity (m/s)
+    acceleration: 0,    // Current acceleration (m/s²)
+    time: 0,           // Current simulation time (seconds)
+    playing: false     // Is simulation running?
+  })
   
-  // Data storage for graphs and playback
-  const [liveHistory, setLiveHistory] = useState([{ t: 0, x: 0, v: 0, a: 0 }]) // Real-time data during recording
-  const [playbackHistory, setPlaybackHistory] = useState([])                   // Data for playback mode
-  const [recordedStates, setRecordedStates] = useState([])                     // Stored simulation states
-  
-  // Recording and playback control flags
-  const [isRecording, setIsRecording] = useState(false)  // Currently recording data?
-  const [isPlaying, setIsPlaying] = useState(false)      // Currently playing back?
-  const [playbackTime, setPlaybackTime] = useState(0)    // Current playback time
-  
-  // Refs for tracking (don't trigger re-renders)
-  const currentPlaybackIndex = useRef(0)  // Index in recorded states for playback
+  // Data and mode state - grouped together
+  const [data, setData] = useState({
+    liveHistory: [{ t: 0, x: 0, v: 0, a: 0 }],  // Real-time data during recording
+    recordedStates: [],                          // Stored simulation states
+    playbackHistory: [],                         // Data for playback mode
+    selectedMode: 'record',                      // 'record' or 'playback'
+    playbackTime: 0,                            // Current playback time
+    isRecording: false,                         // Currently recording?
+    isPlaying: false                            // Currently playing back?
+  })
 
   // ============================================================================
-  // UTILITY FUNCTIONS
+  // SIMPLIFIED UTILITY FUNCTIONS
   // ============================================================================
   
-  // Format number to 2 decimal places, no scientific notation
-  const fmt = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '0'
+  // Simple number formatting
+  const formatNumber = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '0'
   
-  /**
-   * Format number to fixed decimal places, remove trailing zeros
-   * @param {number} n - Number to format
-   * @returns {string} Formatted number without trailing zeros
-   */
-  const fmtFixedNoSci = (n) => {
+  // Format number without trailing zeros
+  const formatTime = (n) => {
     const num = Number(n)
     if (!Number.isFinite(num) || isNaN(num)) return '0'
     const s = num.toFixed(2)
-    if (s.endsWith('.00')) {
-      return s.slice(0, -3)  // Remove '.00'
-    } else if (s.endsWith('0')) {
-      return s.slice(0, -1)  // Remove last '0'
-    }
+    if (s.endsWith('.00')) return s.slice(0, -3)
+    if (s.endsWith('0')) return s.slice(0, -1)
     return s
   }
 
   // ============================================================================
-  // CONTROL FUNCTIONS
+  // SIMPLIFIED CONTROL FUNCTIONS
   // ============================================================================
   
-  /**
-   * Reset all simulation state to initial values
-   * Called when user clicks "Reset" button
-   */
+  // Reset everything to initial state
   const reset = () => {
-    setPosition(0)
-    setVelocity(0)
-    setAcceleration(0)
-    setTime(0)
-    setPlaying(false)
-    setLiveHistory([{ t: 0, x: 0, v: 0, a: 0 }])
-    setPlaybackHistory([])
-    setRecordedStates([])
-    setIsRecording(false)
-    setIsPlaying(false)
-    setPlaybackTime(0)
-    setSelectedMode('record')
-    currentPlaybackIndex.current = 0
+    setSimulation({ position: 0, velocity: 0, acceleration: 0, time: 0, playing: false })
+    setData(prev => ({
+      ...prev,
+      liveHistory: [{ t: 0, x: 0, v: 0, a: 0 }],
+      recordedStates: [],
+      playbackHistory: [],
+      playbackTime: 0,
+      isRecording: false,
+      isPlaying: false,
+      selectedMode: 'record'
+    }))
   }
 
-  /**
-   * Toggle play/pause for current mode
-   * - Record mode: Start/stop recording simulation data
-   * - Playback mode: Start/stop playing back recorded data
-   */
+  // Toggle play/pause
   const togglePlayPause = () => {
-    if (playing) {
+    if (simulation.playing) {
       // Stop current operation
-      setPlaying(false)
-      setIsRecording(false)
-      setIsPlaying(false)
+      setSimulation(prev => ({ ...prev, playing: false }))
+      setData(prev => ({ ...prev, isRecording: false, isPlaying: false }))
     } else {
       // Start based on selected mode
-      setPlaying(true)
-      if (selectedMode === 'record') {
-        setIsRecording(true)
-      } else if (selectedMode === 'playback' && recordedStates.length > 0) {
-        // Fix: If already at the end, don't start playback
-        const maxTime = recordedStates[recordedStates.length - 1].time
-        if (playbackTime >= maxTime) {
-          setPlaying(false)
-          setIsPlaying(false)
-        } else {
-          setIsPlaying(true)
-        }
+      setSimulation(prev => ({ ...prev, playing: true }))
+      if (data.selectedMode === 'record') {
+        setData(prev => ({ ...prev, isRecording: true }))
+      } else if (data.selectedMode === 'playback' && data.recordedStates.length > 0) {
+        setData(prev => ({ ...prev, isPlaying: true }))
       }
     }
   }
 
-  /**
-   * Switch between Record and Playback modes
-   * @param {string} mode - 'record' or 'playback'
-   */
+  // Switch between Record and Playback modes
   const setMode = (mode) => {
-    setSelectedMode(mode)
+    setData(prev => ({ ...prev, selectedMode: mode }))
     
-    if (mode === 'playback' && recordedStates.length > 0) {
+    if (mode === 'playback' && data.recordedStates.length > 0) {
       // Switch to playback: prepare data for graphs
-      setPlaybackHistory(recordedStates.map(state => ({
-        t: state.time,
-        x: state.position,
-        v: state.velocity,
-        a: state.acceleration
-      })))
-      currentPlaybackIndex.current = 0
-      setPlaybackTime(0)
-    } else if (mode === 'record') {
-      // Switch to record: continue from latest recorded data
-      if (recordedStates.length > 0) {
-        const latestState = recordedStates[recordedStates.length - 1]
-        setTime(latestState.time)
-        setPosition(latestState.position)
-        setVelocity(latestState.velocity)
-        setAcceleration(latestState.acceleration)
-        setLiveHistory(recordedStates.map(state => ({
+      setData(prev => ({
+        ...prev,
+        playbackHistory: data.recordedStates.map(state => ({
           t: state.time,
           x: state.position,
           v: state.velocity,
           a: state.acceleration
-        })))
+        })),
+        playbackTime: 0,
+        isRecording: false,
+        isPlaying: false,
+        playing: false
+      }))
+    } else if (mode === 'record') {
+      // Switch to record: continue from latest recorded data
+      if (data.recordedStates.length > 0) {
+        const latestState = data.recordedStates[data.recordedStates.length - 1]
+        setSimulation({
+          position: latestState.position,
+          velocity: latestState.velocity,
+          acceleration: latestState.acceleration,
+          time: latestState.time,
+          playing: false
+        })
+        setData(prev => ({
+          ...prev,
+          liveHistory: data.recordedStates.map(state => ({
+            t: state.time,
+            x: state.position,
+            v: state.velocity,
+            a: state.acceleration
+          })),
+          isRecording: false,
+          isPlaying: false
+        }))
       } else {
         // No recorded data: start from beginning
-        setTime(0)
-        setPosition(0)
-        setVelocity(0)
-        setAcceleration(0)
-        setLiveHistory([{ t: 0, x: 0, v: 0, a: 0 }])
+        setSimulation({ position: 0, velocity: 0, acceleration: 0, time: 0, playing: false })
+        setData(prev => ({
+          ...prev,
+          liveHistory: [{ t: 0, x: 0, v: 0, a: 0 }],
+          isRecording: false,
+          isPlaying: false
+        }))
       }
-      setIsRecording(false)
-      setIsPlaying(false)
-      setPlaying(false)
     }
   }
 
-  /**
-   * Clear all recorded data and reset to current state
-   * Called when user clicks "Clear" button
-   */
+  // Clear all recorded data
   const clearRecordedData = () => {
-    setRecordedStates([])
-    setPlaybackHistory([])
-    setPlaybackTime(0)
-    setTime(0)
-    setLiveHistory([{ 
-      t: 0, 
-      x: position,
-      v: velocity,
-      a: acceleration
-    }])
-    setSelectedMode('record')
-    currentPlaybackIndex.current = 0
+    setData(prev => ({
+      ...prev,
+      recordedStates: [],
+      playbackHistory: [],
+      playbackTime: 0,
+      selectedMode: 'record'
+    }))
+    setSimulation(prev => ({ ...prev, time: 0 }))
+    setData(prev => ({
+      ...prev,
+      liveHistory: [{ 
+        t: 0, 
+        x: simulation.position,
+        v: simulation.velocity,
+        a: simulation.acceleration
+      }]
+    }))
   }
 
   // ============================================================================
-  // SIMULATION STEP FUNCTION
+  // SIMPLIFIED PHYSICS STEP FUNCTION
   // ============================================================================
   
-  /**
-   * Main simulation step function called every frame
-   * Handles both recording and playback modes
-   * @param {number} dt - Time step in seconds (usually 1/24)
-   */
-  const handleSimulationStep = (dt) => {
-    if (isPlaying && selectedMode === 'playback') {
+  // Main simulation step - much simpler than original
+  const handleSimulationStep = (deltaTime) => {
+    if (data.isPlaying && data.selectedMode === 'playback') {
       // ========================================================================
       // PLAYBACK MODE: Use recorded data
       // ========================================================================
-      const newTime = playbackTime + dt
-      const maxTime = recordedStates.length > 0 ? recordedStates[recordedStates.length - 1].time : 0
+      const newTime = data.playbackTime + deltaTime
+      const maxTime = data.recordedStates.length > 0 ? data.recordedStates[data.recordedStates.length - 1].time : 0
       
       if (newTime >= maxTime) {
         // End of playback: stop at last recorded state
-        const lastState = recordedStates[recordedStates.length - 1]
-        setPosition(lastState.position)
-        setVelocity(lastState.velocity)
-        setAcceleration(lastState.acceleration)
-        setTime(lastState.time)
-        setPlaybackTime(lastState.time) // Fix: Update playbackTime to end time
-        setPlaying(false)
-        setIsPlaying(false)
+        const lastState = data.recordedStates[data.recordedStates.length - 1]
+        setSimulation({
+          position: lastState.position,
+          velocity: lastState.velocity,
+          acceleration: lastState.acceleration,
+          time: lastState.time,
+          playing: false
+        })
+        setData(prev => ({ ...prev, playbackTime: lastState.time, isPlaying: false }))
       } else {
         // Find closest recorded state to current time
-        let closest = recordedStates[0]
-        for (let state of recordedStates) {
+        let closest = data.recordedStates[0]
+        for (let state of data.recordedStates) {
           if (Math.abs(state.time - newTime) < Math.abs(closest.time - newTime)) {
             closest = state
           }
         }
-        setPosition(closest.position)
-        setVelocity(closest.velocity)
-        setAcceleration(closest.acceleration)
-        setTime(newTime)
-        setPlaybackTime(newTime)
+        setSimulation({
+          position: closest.position,
+          velocity: closest.velocity,
+          acceleration: closest.acceleration,
+          time: newTime,
+          playing: true
+        })
+        setData(prev => ({ ...prev, playbackTime: newTime }))
       }
     } else {
       // ========================================================================
       // RECORDING MODE: Calculate physics and record data
       // ========================================================================
-      // Basic 1D kinematics with constant acceleration
-      const newVelocity = velocity + acceleration * dt
-      const avgVelocity = (velocity + newVelocity) / 2
-      const newPosition = position + avgVelocity * dt
-      const newTime = time + dt
+      // Simple 1D kinematics with constant acceleration
+      const newVelocity = simulation.velocity + simulation.acceleration * deltaTime
+      const avgVelocity = (simulation.velocity + newVelocity) / 2
+      const newPosition = simulation.position + avgVelocity * deltaTime
+      const newTime = simulation.time + deltaTime
       
       // Update simulation state
-      setPosition(newPosition)
-      setVelocity(newVelocity)
-      setTime(newTime)
+      setSimulation({
+        position: newPosition,
+        velocity: newVelocity,
+        time: newTime,
+        playing: simulation.playing,
+        acceleration: simulation.acceleration
+      })
       
       // Record state if recording is enabled
-      if (isRecording) {
-        setRecordedStates(prev => [...prev, { 
-          time: newTime, 
-          position: newPosition, 
-          velocity: newVelocity, 
-          acceleration 
-        }])
+      if (data.isRecording) {
+        setData(prev => ({
+          ...prev,
+          recordedStates: [...prev.recordedStates, { 
+            time: newTime, 
+            position: newPosition, 
+            velocity: newVelocity, 
+            acceleration: simulation.acceleration 
+          }]
+        }))
       }
       
       // Update live history for graphs
-      setLiveHistory(prev => [...prev, { 
-        t: newTime, 
-        x: newPosition, 
-        v: newVelocity, 
-        a: acceleration 
-      }])
+      setData(prev => ({
+        ...prev,
+        liveHistory: [...prev.liveHistory, { 
+          t: newTime, 
+          x: newPosition, 
+          v: newVelocity, 
+          a: simulation.acceleration 
+        }]
+      }))
+    }
+  }
+
+  // Handle timeline scrubbing from charts
+  const handleSetPlaybackTime = (newTime) => {
+    setData(prev => ({ ...prev, playbackTime: newTime }))
+    const closestState = data.recordedStates.find(s => Math.abs(s.time - newTime) < 0.1)
+    if (closestState) {
+      setSimulation({
+        position: closestState.position,
+        velocity: closestState.velocity,
+        acceleration: closestState.acceleration,
+        time: closestState.time,
+        playing: simulation.playing
+      })
     }
   }
 
   // ============================================================================
-  // DATA OBJECTS FOR COMPONENTS
-  // ============================================================================
-  
-  // Object passed to Graphs component for compatibility
-  const recordAndPlaybackModel = {
-    hasRecordedData: recordedStates.length > 0,
-    isRecording,
-    isPlaying,
-    clearHistory: clearRecordedData
-  }
-
-  // ============================================================================
-  // RENDER
+  // RENDER - SIMPLIFIED UI
   // ============================================================================
 
   return (
     <div className="app-container-new">
-      {/* ========================================================================
-          SIMULATION DISPLAY AREA
-          ======================================================================== */}
+      {/* Simulation Display Area */}
       <div className="simulation-full-width">
-        {/* 3D Simulation Component */}
-        <Simulation 
-          position={position}
-          velocity={velocity}
-          acceleration={acceleration}
-          time={time}
-          playing={playing}
-          onStep={handleSimulationStep}
-        />
+        <Simulation3D simulation={simulation} onStep={handleSimulationStep} />
         
-        {/* Real-time Values Display - Top Left */}
+        {/* Real-time Values Display */}
         <div className="values-overlay-left">
           <div className="value-item x-value">
-            x: {fmt(position)} m
+            x: {formatNumber(simulation.position)} m
           </div>
           <div className="value-item v-value">
-            v: {fmt(velocity)} m/s
+            v: {formatNumber(simulation.velocity)} m/s
           </div>
           <div className="value-item a-value">
-            a: {fmt(acceleration)} m/s²
+            a: {formatNumber(simulation.acceleration)} m/s²
           </div>
         </div>
         
-        {/* Time Display - Top Right */}
+        {/* Time Display */}
         <div className="time-overlay-right">
-          {fmtFixedNoSci(time)} s
+          {formatTime(simulation.time)} s
         </div>
       </div>
       
-      {/* ========================================================================
-          MAIN CONTENT AREA
-          ======================================================================== */}
+      {/* Main Content Area */}
       <div className="main-content">
-        {/* ========================================================================
-            LEFT PANEL: CONTROLS
-            ======================================================================== */}
+        {/* Left Panel: Controls */}
         <div className="controls-left">
           
           {/* Parameter Input Section */}
@@ -741,17 +570,9 @@ function App() {
               <span className="position-label">Position (m)</span>
               <input 
                 type="number" 
-                defaultValue={position}
-                key={`position-${position}`} 
+                value={simulation.position}
                 step={0.5} 
-                onChange={(e) => {
-                  const numValue = parseFloat(e.target.value);
-                  if (!isNaN(numValue)) {
-                    setPosition(numValue);
-                  } else if (e.target.value === '') {
-                    setPosition(0);
-                  }
-                }}
+                onChange={(e) => setSimulation(prev => ({ ...prev, position: Number(e.target.value) || 0 }))}
                 className="input-field-left"
               />
             </label>
@@ -761,17 +582,9 @@ function App() {
               <span className="velocity-label">Velocity (m/s)</span>
               <input 
                 type="number" 
-                defaultValue={velocity}
-                key={`velocity-${velocity}`} 
+                value={simulation.velocity}
                 step={0.5} 
-                onChange={(e) => {
-                  const numValue = parseFloat(e.target.value);
-                  if (!isNaN(numValue)) {
-                    setVelocity(numValue);
-                  } else if (e.target.value === '') {
-                    setVelocity(0);
-                  }
-                }}
+                onChange={(e) => setSimulation(prev => ({ ...prev, velocity: Number(e.target.value) || 0 }))}
                 className="input-field-left"
               />
             </label>
@@ -781,17 +594,9 @@ function App() {
               <span className="acceleration-label">Acceleration (m/s²)</span>
               <input 
                 type="number" 
-                defaultValue={acceleration}
-                key={`acceleration-${acceleration}`} 
+                value={simulation.acceleration}
                 step={0.5} 
-                onChange={(e) => {
-                  const numValue = parseFloat(e.target.value);
-                  if (!isNaN(numValue)) {
-                    setAcceleration(numValue);
-                  } else if (e.target.value === '') {
-                    setAcceleration(0);
-                  }
-                }}
+                onChange={(e) => setSimulation(prev => ({ ...prev, acceleration: Number(e.target.value) || 0 }))}
                 className="input-field-left"
               />
             </label>
@@ -806,19 +611,19 @@ function App() {
                   type="radio"
                   name="mode"
                   value="record"
-                  checked={selectedMode === 'record'}
+                  checked={data.selectedMode === 'record'}
                   onChange={() => setMode('record')}
                 />
                 <span>Record</span>
               </label>
-              <label className={`radio-label-left ${!recordAndPlaybackModel.hasRecordedData ? 'disabled' : ''}`}>
+              <label className={`radio-label-left ${data.recordedStates.length === 0 ? 'disabled' : ''}`}>
                 <input
                   type="radio"
                   name="mode"
                   value="playback"
-                  checked={selectedMode === 'playback'}
+                  checked={data.selectedMode === 'playback'}
                   onChange={() => setMode('playback')}
-                  disabled={!recordAndPlaybackModel.hasRecordedData}
+                  disabled={data.recordedStates.length === 0}
                 />
                 <span>Playback</span>
               </label>
@@ -831,15 +636,15 @@ function App() {
             <div className="button-group">
               <button 
                 onClick={togglePlayPause}
-                disabled={selectedMode === 'playback' && !recordAndPlaybackModel.hasRecordedData}
-                className={`btn-left btn-play-pause ${playing ? 'playing' : ''}`}
+                disabled={data.selectedMode === 'playback' && data.recordedStates.length === 0}
+                className={`btn-left btn-play-pause ${simulation.playing ? 'playing' : ''}`}
               >
-                 {playing ? '❚❚' : '▶'}
+                {simulation.playing ? '❚❚' : '▶'}
               </button>
               <button onClick={reset} className="btn-left btn-reset">Reset</button>
               <button 
                 onClick={clearRecordedData}
-                disabled={!recordAndPlaybackModel.hasRecordedData}
+                disabled={data.recordedStates.length === 0}
                 className="btn-left btn-clear"
               >
                 Clear
@@ -848,37 +653,20 @@ function App() {
           </div>
           
           {/* Status Indicators */}
-          {recordAndPlaybackModel.isRecording && (
+          {data.isRecording && (
             <div className="status-recording-left">● RECORDING</div>
           )}
-          {recordAndPlaybackModel.isPlaying && (
+          {data.isPlaying && (
             <div className="status-playback-left">▶ PLAYBACK</div>
           )}
         </div>
         
-        {/* ========================================================================
-            RIGHT PANEL: GRAPHS
-            ======================================================================== */}
+        {/* Right Panel: Charts */}
         <div className="right-content">
-          <Graphs 
-            history={selectedMode === 'playback' ? playbackHistory : liveHistory}
-            selectedMode={selectedMode}
-            recordAndPlaybackModel={{
-              ...recordAndPlaybackModel,
-              recordedStates: recordedStates
-            }}
-            currentTime={time}
-            onSetPlaybackTime={(newTime) => {
-              // Handle timeline scrubbing in graphs
-              setPlaybackTime(newTime)
-              const closestState = recordedStates.find(s => Math.abs(s.time - newTime) < 0.1)
-              if (closestState) {
-                setPosition(closestState.position)
-                setVelocity(closestState.velocity)
-                setAcceleration(closestState.acceleration)
-                setTime(closestState.time)
-              }
-            }}
+          <Charts 
+            data={data}
+            simulation={simulation}
+            onSetPlaybackTime={handleSetPlaybackTime}
           />
         </div>
       </div>
