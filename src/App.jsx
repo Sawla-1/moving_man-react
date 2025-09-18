@@ -89,25 +89,22 @@ function Simulation3D({ simulation, onStep }) {
           {/* Ruler markings - simplified */}
           {Array.from({ length: 21 }, (_, i) => i - 10).map(i => (
             i % 2 === 0 && (
-              <mesh key={`marker-${i}`} position={[i, -0.45 + 0.15, 0]}>
-                <boxGeometry args={[0.02, 0.3, 0.02]} />
-                <meshBasicMaterial color="#2d5016" />
-              </mesh>
+              <sprite key={`marker-${i}`} position={[i, -0.45 + 0.15, 0]} scale={[0.02, 0.3, 1]}>
+                <spriteMaterial color="#2d5016" />
+              </sprite>
             )
           ))}
           
           {/* Center line (0 meter marker) */}
-          <mesh position={[0, -0.4, 0]}>
-            <boxGeometry args={[0.03, 0.4, 0.02]} />
-            <meshBasicMaterial color="#ff4444" />
-          </mesh>
+          <sprite position={[0, -0.4, 0]} scale={[0.03, 0.4, 1]}>
+            <spriteMaterial color="#ff4444" />
+          </sprite>
         </group>
         
-        {/* Orange moving box - simplified sprite */}
-        <mesh position={[simulation.position, 0, 0]}>
-          <boxGeometry args={[0.8, 1.2, 0.1]} />
-          <meshBasicMaterial color="orange" />
-        </mesh>
+        {/* Orange moving sprite */}
+        <sprite position={[simulation.position, 0, 0]} scale={[0.8, 1.2, 1]}>
+          <spriteMaterial color="orange" />
+        </sprite>
       </Canvas>
       
       {/* Simple HTML text overlays for ruler labels */}
