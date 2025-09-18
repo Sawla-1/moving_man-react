@@ -1,6 +1,6 @@
 import './App-new-layout.css'
 import { useState, useRef, useEffect } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas } from '@react-three/fiber'
 import { OrthographicCamera } from '@react-three/drei'
 import { Line } from 'react-chartjs-2'
 import {
