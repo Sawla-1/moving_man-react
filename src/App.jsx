@@ -208,15 +208,12 @@ function Simulation({ position, velocity, acceleration, time, playing, onStep })
  * Features zoom, pan, and timeline scrubbing functionality
  */
 function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, onSetPlaybackTime }) {
-  // Simple state
+  // Simple state for drag functionality
   const [isDragging, setIsDragging] = useState(false)
   const chartRefs = useRef([])
   
-  // Simple function to format numbers
-  const formatNumber = (n) => {
-    const num = Number(n)
-    return Number.isFinite(num) ? num.toFixed(2) : n
-  }
+  // Simple function to format numbers - no scientific notation
+  const formatNumber = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '0'
 
   // Simple function to build chart data
   const buildChartData = (valueKey, color, backgroundColor) => {
@@ -251,7 +248,7 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
     return history.length > 0 ? history[history.length - 1].t : 0
   }
 
-  // Simple chart options with zoom and vertical line
+  // Simple chart options with zoom, vertical line, and built-in events
   const getChartOptions = (yLabel) => {
     const maxTime = getMaxTime()
     
@@ -336,37 +333,19 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
     }
   }
 
-  // Simple mouse click handler for timeline
-  const handleChartClick = (event, chartInstance) => {
-    if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
-      const rect = chartInstance.canvas.getBoundingClientRect()
-      const x = event.clientX - rect.left
-      const timeValue = chartInstance.scales.x.getValueForPixel(x)
-      
-      // Simple time clamping
-      const maxTime = recordAndPlaybackModel.recordedStates?.length > 0 
-        ? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
-        : 0
-      const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
-      
-      onSetPlaybackTime(clampedTime)
-    }
-  }
-
-  // Simple drag handler for vertical line
-  const handleMouseDown = (event, chartInstance) => {
+  // Drag handlers for timeline scrubbing
+  const handleMouseDown = (event, chart) => {
     if (selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
       setIsDragging(true)
       event.preventDefault()
     }
   }
 
-  const handleMouseMove = (event, chartInstance) => {
-    // Only move the line if we're actually dragging
+  const handleMouseMove = (event, chart) => {
     if (isDragging && selectedMode === 'playback' && recordAndPlaybackModel.hasRecordedData) {
-      const rect = chartInstance.canvas.getBoundingClientRect()
+      const rect = chart.canvas.getBoundingClientRect()
       const x = event.clientX - rect.left
-      const timeValue = chartInstance.scales.x.getValueForPixel(x)
+      const timeValue = chart.scales.x.getValueForPixel(x)
       
       const maxTime = recordAndPlaybackModel.recordedStates?.length > 0 
         ? recordAndPlaybackModel.recordedStates[recordAndPlaybackModel.recordedStates.length - 1].time 
@@ -381,12 +360,12 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
     setIsDragging(false)
   }
 
-  // Add event listeners for dragging
+  // Add drag event listeners
   useEffect(() => {
-    const addEventListeners = () => {
+    const addDragListeners = () => {
       chartRefs.current.forEach((chartRef) => {
         if (chartRef && chartRef.canvas) {
-          // Remove any existing listeners first
+          // Remove existing listeners first
           if (chartRef._mouseDownHandler) {
             chartRef.canvas.removeEventListener('mousedown', chartRef._mouseDownHandler)
           }
@@ -415,10 +394,8 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
       })
     }
 
-    // Add listeners after a short delay to ensure charts are ready
-    const timeoutId = setTimeout(addEventListeners, 100)
+    const timeoutId = setTimeout(addDragListeners, 100)
 
-    // Cleanup
     return () => {
       clearTimeout(timeoutId)
       chartRefs.current.forEach((chartRef) => {
@@ -438,7 +415,7 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
         }
       })
     }
-  }, [isDragging, selectedMode, recordAndPlaybackModel.hasRecordedData])
+  }, [isDragging, selectedMode, recordAndPlaybackModel.hasRecordedData, onSetPlaybackTime])
 
   return (
     <div style={{ backgroundColor: '#f5f5f5', padding: '20px', borderRadius: '8px' }}>
@@ -454,7 +431,6 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
         <Line 
           data={buildChartData('x', '#1976d2', 'rgba(25, 118, 210, 0.1)')} 
           options={getChartOptions('Position (m)')}
-          onClick={handleChartClick}
           ref={(ref) => { if (ref) chartRefs.current[0] = ref; }}
         />
       </div>
@@ -471,7 +447,6 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
         <Line 
           data={buildChartData('v', '#d32f2f', 'rgba(211, 47, 47, 0.1)')} 
           options={getChartOptions('Velocity (m/s)')}
-          onClick={handleChartClick}
           ref={(ref) => { if (ref) chartRefs.current[1] = ref; }}
         />
       </div>
@@ -487,7 +462,6 @@ function Graphs({ history, selectedMode, recordAndPlaybackModel, currentTime, on
         <Line 
           data={buildChartData('a', '#2e7d32', 'rgba(46, 125, 50, 0.1)')} 
           options={getChartOptions('Acceleration (m/s²)')}
-          onClick={handleChartClick}
           ref={(ref) => { if (ref) chartRefs.current[2] = ref; }}
         />
       </div>
@@ -529,12 +503,8 @@ function App() {
   // UTILITY FUNCTIONS
   // ============================================================================
   
-  /**
-   * Format number to 2 significant digits
-   * @param {number} n - Number to format
-   * @returns {string} Formatted number
-   */
-  const fmt = (n) => Number(n).toPrecision(2)
+  // Format number to 2 decimal places, no scientific notation
+  const fmt = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '0'
   
   /**
    * Format number to fixed decimal places, remove trailing zeros
@@ -542,7 +512,9 @@ function App() {
    * @returns {string} Formatted number without trailing zeros
    */
   const fmtFixedNoSci = (n) => {
-    const s = Number(n).toFixed(2)
+    const num = Number(n)
+    if (!Number.isFinite(num) || isNaN(num)) return '0'
+    const s = num.toFixed(2)
     if (s.endsWith('.00')) {
       return s.slice(0, -3)  // Remove '.00'
     } else if (s.endsWith('0')) {
@@ -592,7 +564,14 @@ function App() {
       if (selectedMode === 'record') {
         setIsRecording(true)
       } else if (selectedMode === 'playback' && recordedStates.length > 0) {
-        setIsPlaying(true)
+        // Fix: If already at the end, don't start playback
+        const maxTime = recordedStates[recordedStates.length - 1].time
+        if (playbackTime >= maxTime) {
+          setPlaying(false)
+          setIsPlaying(false)
+        } else {
+          setIsPlaying(true)
+        }
       }
     }
   }
@@ -685,6 +664,7 @@ function App() {
         setVelocity(lastState.velocity)
         setAcceleration(lastState.acceleration)
         setTime(lastState.time)
+        setPlaybackTime(lastState.time) // Fix: Update playbackTime to end time
         setPlaying(false)
         setIsPlaying(false)
       } else {
