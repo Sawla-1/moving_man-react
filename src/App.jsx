@@ -50,15 +50,23 @@ ChartJS.register(
 function Simulation3D({ simulation, onStep }) {
   const last = useRef(performance.now())
 
-  // Simple animation loop - no complex fixed timestep
+  // Simple animation loop with fixed timestep for consistent speed
   useEffect(() => {
     let raf
+    const FIXED_DT = 1 / 24 // Same as original: 24 FPS fixed timestep
+    let accumulator = 0
+    
     function loop(now) {
-      const deltaTime = (now - last.current) / 1000 // Convert to seconds
+      const frameTime = (now - last.current) / 1000 // Convert to seconds
       last.current = now
       
       if (simulation.playing) {
-        onStep(deltaTime)
+        accumulator += frameTime
+        // Run physics at fixed timestep for consistent speed
+        while (accumulator >= FIXED_DT) {
+          onStep(FIXED_DT)
+          accumulator -= FIXED_DT
+        }
       }
       raf = requestAnimationFrame(loop)
     }
