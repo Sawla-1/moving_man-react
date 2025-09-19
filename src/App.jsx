@@ -205,10 +205,7 @@ function Charts({ data, simulation, onSetPlaybackTime }) {
         const rect = canvas.getBoundingClientRect()
         const x = event.clientX - rect.left
         const timeValue = chart.scales.x.getValueForPixel(x)
-        
-        const maxTime = data.recordedStates?.length > 0 
-          ? data.recordedStates[data.recordedStates.length - 1].time 
-          : 0
+        const maxTime = getMaxTime()
         const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
         
         onSetPlaybackTime(clampedTime)
@@ -411,8 +408,7 @@ function App() {
         })),
         playbackTime: 0,
         isRecording: false,
-        isPlaying: false,
-        playing: false
+        isPlaying: false
       }))
     } else if (mode === 'record') {
       // Switch to record: continue from latest recorded data
@@ -461,12 +457,7 @@ function App() {
     setSimulation(prev => ({ ...prev, time: 0 }))
     setData(prev => ({
       ...prev,
-      liveHistory: [{ 
-        t: 0, 
-        x: simulation.position,
-        v: simulation.velocity,
-        a: simulation.acceleration
-      }]
+      liveHistory: [{ t: 0, x: 0, v: 0, a: 0 }]
     }))
   }
 
