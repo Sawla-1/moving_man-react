@@ -48,13 +48,7 @@ ChartJS.register(
  * Much simpler than the original separate components
  */
 function Simulation3D({ simulation, onStep }) {
-  const [prevPosition, setPrevPosition] = useState(simulation.position)
   const last = useRef(performance.now())
-  
-  // Update prevPosition when position changes
-  useEffect(() => {
-    setPrevPosition(simulation.position)
-  }, [simulation.position])
 
   // Simple animation loop - no complex fixed timestep
   useEffect(() => {
@@ -74,7 +68,7 @@ function Simulation3D({ simulation, onStep }) {
 
   return (
     <div style={{ position: 'relative' }}>
-      <Canvas orthographic flat style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}>
+      <Canvas orthographic style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}>
         <OrthographicCamera makeDefault position={[0, 0, 10]} zoom={60} />
         <ambientLight intensity={1} />
         
@@ -150,6 +144,10 @@ function Simulation3D({ simulation, onStep }) {
  * Combines all chart logic into one simple component
  */
 function Charts({ data, simulation, onSetPlaybackTime }) {
+  // State for drag functionality
+  const [isDragging, setIsDragging] = useState(false)
+  const chartRefs = useRef([])
+
   // Simple number formatting
   const formatNumber = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '0'
 
@@ -158,7 +156,6 @@ function Charts({ data, simulation, onSetPlaybackTime }) {
     const chartData = data.selectedMode === 'playback' ? data.playbackHistory : data.liveHistory
     return {
       datasets: [{
-        label: valueKey,
         data: chartData.map(item => ({ x: item.t, y: item[valueKey] })),
         borderColor: color,
         backgroundColor: color + '20', // Add transparency
@@ -179,6 +176,40 @@ function Charts({ data, simulation, onSetPlaybackTime }) {
       return data.recordedStates[data.recordedStates.length - 1].time
     }
     return data.liveHistory.length > 0 ? data.liveHistory[data.liveHistory.length - 1].t : 0
+  }
+
+  // Drag handlers for timeline scrubbing
+  const handleMouseDown = (event) => {
+    // Only start dragging if clicking on a canvas and in playback mode
+    if (event.target.tagName === 'CANVAS' && data.selectedMode === 'playback' && data.recordedStates.length > 0) {
+      setIsDragging(true)
+      event.preventDefault()
+    }
+  }
+
+  const handleMouseMove = (event) => {
+    if (isDragging && data.selectedMode === 'playback' && data.recordedStates.length > 0) {
+      // Find the chart that was clicked
+      const canvas = event.target
+      const chart = chartRefs.current.find(ref => ref && ref.canvas === canvas)
+      
+      if (chart) {
+        const rect = canvas.getBoundingClientRect()
+        const x = event.clientX - rect.left
+        const timeValue = chart.scales.x.getValueForPixel(x)
+        
+        const maxTime = data.recordedStates?.length > 0 
+          ? data.recordedStates[data.recordedStates.length - 1].time 
+          : 0
+        const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
+        
+        onSetPlaybackTime(clampedTime)
+      }
+    }
+  }
+
+  const handleMouseUp = () => {
+    setIsDragging(false)
   }
 
   // Simplified chart options
@@ -233,34 +264,42 @@ function Charts({ data, simulation, onSetPlaybackTime }) {
           }
         }
       },
-      // Simple click handling for timeline scrubbing
-      onClick: (event, elements, chart) => {
-        if (data.selectedMode === 'playback' && data.recordedStates.length > 0) {
-          const rect = chart.canvas.getBoundingClientRect()
-          const x = event.clientX - rect.left
-          const timeValue = chart.scales.x.getValueForPixel(x)
-          const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
-          onSetPlaybackTime(clampedTime)
-        }
-      }
     }
   }
 
   return (
-    <div style={{ backgroundColor: '#f5f5f5', padding: '20px', borderRadius: '8px' }}>
+    <div 
+      style={{ backgroundColor: '#f5f5f5', padding: '20px', borderRadius: '8px' }}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+    >
       {/* Position Graph */}
       <div style={{ height: '200px', marginBottom: '20px', backgroundColor: 'white', padding: '10px', borderRadius: '6px' }}>
-        <Line data={buildChartData('x', '#1976d2')} options={getChartOptions('Position (m)')} />
+        <Line 
+          data={buildChartData('x', '#1976d2')} 
+          options={getChartOptions('Position (m)')}
+          ref={(ref) => { if (ref) chartRefs.current[0] = ref; }}
+        />
       </div>
       
       {/* Velocity Graph */}
       <div style={{ height: '200px', marginBottom: '20px', backgroundColor: 'white', padding: '10px', borderRadius: '6px' }}>
-        <Line data={buildChartData('v', '#d32f2f')} options={getChartOptions('Velocity (m/s)')} />
+        <Line 
+          data={buildChartData('v', '#d32f2f')} 
+          options={getChartOptions('Velocity (m/s)')}
+          ref={(ref) => { if (ref) chartRefs.current[1] = ref; }}
+        />
       </div>
       
       {/* Acceleration Graph */}
       <div style={{ height: '200px', backgroundColor: 'white', padding: '10px', borderRadius: '6px' }}>
-        <Line data={buildChartData('a', '#2e7d32')} options={getChartOptions('Acceleration (m/s²)')} />
+        <Line 
+          data={buildChartData('a', '#2e7d32')} 
+          options={getChartOptions('Acceleration (m/s²)')}
+          ref={(ref) => { if (ref) chartRefs.current[2] = ref; }}
+        />
       </div>
     </div>
   )
