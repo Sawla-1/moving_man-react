@@ -76,7 +76,8 @@ function Simulation3D({ simulation, onStep }) {
   return (
     <div style={{ position: 'relative' }}>
       <Canvas 
-        camera={{ position: [0, 0, 1.5] }}
+        orthographic
+        camera={{ position: [0, 0, 10], zoom: 60 }}
         style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}
       >
         <ambientLight intensity={1} />
