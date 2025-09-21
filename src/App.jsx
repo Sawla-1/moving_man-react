@@ -490,7 +490,8 @@ function App() {
       } else {
         // Find closest recorded state to current time
         let closest = data.recordedStates[0]
-        for (let state of data.recordedStates) {
+        for (let i = 0; i < data.recordedStates.length; i++) {
+          let state = data.recordedStates[i]
           if (Math.abs(state.time - newTime) < Math.abs(closest.time - newTime)) {
             closest = state
           }
