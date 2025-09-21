@@ -4,7 +4,6 @@ import { Canvas } from '@react-three/fiber'
 import { Line } from 'react-chartjs-2'
 import {
   Chart as ChartJS,
-  CategoryScale,
   LinearScale,
   PointElement,
   LineElement,
@@ -15,7 +14,6 @@ import zoomPlugin from 'chartjs-plugin-zoom'
 
 // Register Chart.js plugins
 ChartJS.register(
-  CategoryScale,
   LinearScale,
   PointElement,
   LineElement,
