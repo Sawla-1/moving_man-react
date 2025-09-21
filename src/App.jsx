@@ -398,6 +398,7 @@ function App() {
     
     if (mode === 'playback' && data.recordedStates.length > 0) {
       // Switch to playback: prepare data for graphs
+      setSimulation({time: 0})
       setData(prev => ({
         ...prev,
         playbackHistory: data.recordedStates.map(state => ({
