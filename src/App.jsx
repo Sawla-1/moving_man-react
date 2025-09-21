@@ -1,7 +1,6 @@
 import './App-new-layout.css'
 import { useState, useRef, useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrthographicCamera } from '@react-three/drei'
 import { Line } from 'react-chartjs-2'
 import {
   Chart as ChartJS,
@@ -76,8 +75,10 @@ function Simulation3D({ simulation, onStep }) {
 
   return (
     <div style={{ position: 'relative' }}>
-      <Canvas orthographic style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}>
-        <OrthographicCamera makeDefault position={[0, 0, 10]} zoom={60} />
+      <Canvas 
+        camera={{ position: [0, 0, 1.5] }}
+        style={{ width: '100%', height: 125, background: '#eef3ff', borderRadius: 8 }}
+      >
         <ambientLight intensity={1} />
         
         {/* Ground with ruler markings */}
@@ -398,7 +399,6 @@ function App() {
     
     if (mode === 'playback' && data.recordedStates.length > 0) {
       // Switch to playback: prepare data for graphs
-      setSimulation({time: 0})
       setData(prev => ({
         ...prev,
         playbackHistory: data.recordedStates.map(state => ({
