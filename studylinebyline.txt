@@ -1,0 +1,101 @@
+# 🎯 **APP COMPONENT STATE INITIALIZATION**
+
+## **1. Core Simulation State (Lines 324-330)**
+```javascript
+const [simulation, setSimulation] = useState({
+  position: 0,        // Current position (meters)
+  velocity: 0,        // Current velocity (m/s)
+  acceleration: 0,    // Current acceleration (m/s²)
+  time: 0,           // Current simulation time (seconds)
+  playing: false     // Is simulation running?
+})
+```
+
+**What each property represents:**
+- **`position: 0`** - The man starts at the origin (0 meters) on the ruler
+- **`velocity: 0`** - The man starts at rest (0 m/s)
+- **`acceleration: 0`** - No initial acceleration (0 m/s²)
+- **`time: 0`** - Simulation starts at time zero
+- **`playing: false`** - Simulation is paused initially
+
+**Why this matters:** This is the "current state" of your physics simulation. When the user changes parameters or the simulation runs, these values update in real-time.
+
+---
+
+## **2. Data and Mode State (Lines 333-341)**
+```javascript
+const [data, setData] = useState({
+  liveHistory: [{ t: 0, x: 0, v: 0, a: 0 }],  // Real-time data during recording
+  recordedStates: [],                          // Stored simulation states
+  playbackHistory: [],                         // Data for playback mode
+  selectedMode: 'record',                      // 'record' or 'playback'
+  playbackTime: 0,                            // Current playback time
+  isRecording: false,                         // Currently recording?
+  isPlaying: false                            // Currently playing back?
+})
+```
+
+**What each property represents:**
+
+### **Data Storage:**
+- **`liveHistory: [{ t: 0, x: 0, v: 0, a: 0 }]`** - Array of data points for real-time charts
+  - `t` = time, `x` = position, `v` = velocity, `a` = acceleration
+  - Starts with one data point at origin
+  - Grows as simulation runs in record mode
+
+- **`recordedStates: []`** - Empty array that will store complete simulation states
+  - Each state contains: `{ time, position, velocity, acceleration }`
+  - Only populated when user is recording
+
+- **`playbackHistory: []`** - Empty array for playback mode data
+  - Gets populated from `recordedStates` when switching to playback mode
+  - Used by charts during playback
+
+### **Mode Control:**
+- **`selectedMode: 'record'`** - Starts in record mode (live physics)
+  - `'record'` = Live simulation with physics calculations
+  - `'playback'` = Replay recorded data
+
+- **`playbackTime: 0`** - Current position in playback timeline
+  - Only used in playback mode
+  - Gets updated when user scrubs through timeline
+
+### **Status Flags:**
+- **`isRecording: false`** - Not currently recording data
+  - Becomes `true` when user clicks play in record mode
+  - Controls whether data gets saved to `recordedStates`
+
+- **`isPlaying: false`** - Not currently playing back
+  - Becomes `true` when user clicks play in playback mode
+  - Controls whether simulation uses recorded data
+
+---
+
+## **🔄 How These States Work Together**
+
+### **Initial State Summary:**
+```
+Simulation: Man at rest at origin (0m, 0m/s, 0m/s², 0s, paused)
+Data: Empty recording, in record mode, not playing
+Charts: One data point at origin
+```
+
+### **State Relationships:**
+1. **`simulation`** = Current physics state (what you see)
+2. **`data.liveHistory`** = Chart data for current mode
+3. **`data.recordedStates`** = Saved simulation data
+4. **`data.selectedMode`** = Determines which data source to use
+5. **`data.isRecording/isPlaying`** = Controls what happens when simulation runs
+
+### **Data Flow Example:**
+```
+User clicks Play in Record Mode:
+1. simulation.playing = true
+2. data.isRecording = true
+3. Physics loop runs, updating simulation
+4. Each step adds to data.liveHistory
+5. Each step adds to data.recordedStates
+6. Charts update with liveHistory data
+```
+
+This initialization gives you a clean slate where the man is at rest at the origin, ready for the user to set parameters and start the simulation!
