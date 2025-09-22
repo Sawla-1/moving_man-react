@@ -258,8 +258,9 @@ function Charts({ data, simulation, onSetPlaybackTime }) {
               type: 'line',
               xMin: simulation.time,
               xMax: simulation.time,
-              borderColor: 'red',
-              borderWidth: 2,
+              borderColor: 'rgba(124, 124, 124, 0.6)',
+              borderWidth: 6,
+              borderDash: [8, 2],
               label: {
                 content: `Time: ${formatNumber(simulation.time)}s`,
                 enabled: true,
