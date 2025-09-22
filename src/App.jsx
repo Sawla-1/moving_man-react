@@ -202,11 +202,17 @@ function Charts({ data, simulation, onSetPlaybackTime }) {
       const chart = chartRefs.current.find(ref => ref && ref.canvas === canvas)
       
       if (chart) {
-        const rect = canvas.getBoundingClientRect()
-        const x = event.clientX - rect.left
-        const timeValue = chart.scales.x.getValueForPixel(x)
-        const maxTime = getMaxTime()
-        const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
+        //>>> complex version
+        // const rect = canvas.getBoundingClientRect()
+        // const x = event.clientX - rect.left
+        // const timeValue = chart.scales.x.getValueForPixel(x)
+        // const maxTime = getMaxTime()
+        // const clampedTime = Math.max(0, Math.min(maxTime, timeValue))
+        
+        //>>> simplified version
+        const x = event.clientX - canvas.offsetLeft
+        const timeValue = (x / canvas.offsetWidth) * getMaxTime()
+        const clampedTime = Math.max(0, Math.min(getMaxTime(), timeValue))
         
         onSetPlaybackTime(clampedTime)
       }
