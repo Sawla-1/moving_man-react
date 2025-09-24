@@ -598,3 +598,183 @@ setData(prev => ({
 5. **Maintainability**: Simple, predictable data flow
 
 This architecture demonstrates how **proper state management** in React can create smooth, real-time physics simulations while maintaining code clarity and educational value. The sprite position serves as a perfect example of how a single state value can drive multiple parts of an application (visual, data, display) seamlessly.
+
+---
+
+## 🔢 **formatNumber Function Deep Dive**
+
+### **Function Definition & Purpose**
+```javascript
+const formatNumber = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '0'
+```
+
+This is a **defensive programming utility** that safely formats numbers for display in the physics simulation. It handles edge cases gracefully and ensures consistent, professional-looking output.
+
+### **Method Breakdown Analysis**
+
+#### **1. Number() Method**
+```javascript
+Number(n)
+```
+**Purpose:** Converts any input to a number type
+**Examples:**
+- `Number("123")` → `123`
+- `Number("abc")` → `NaN`
+- `Number(true)` → `1`
+- `Number(null)` → `0`
+- `Number(undefined)` → `NaN`
+
+#### **2. Number.isFinite() Method**
+```javascript
+Number.isFinite(Number(n))
+```
+**Purpose:** Checks if a number is finite (not NaN, Infinity, or -Infinity)
+**Examples:**
+- `Number.isFinite(123)` → `true`
+- `Number.isFinite(NaN)` → `false`
+- `Number.isFinite(Infinity)` → `false`
+- `Number.isFinite("123")` → `false`
+
+#### **3. toFixed() Method**
+```javascript
+Number(n).toFixed(2)
+```
+**Purpose:** Formats a number to exactly 2 decimal places
+**Examples:**
+- `(1.234567).toFixed(2)` → `"1.23"`
+- `(0.1).toFixed(2)` → `"0.10"`
+- `(5).toFixed(2)` → `"5.00"`
+
+### **How Methods Work Together**
+
+#### **Step-by-Step Execution:**
+```javascript
+// Example with input: 1.234567
+// Step 1: Number(1.234567) → 1.234567
+// Step 2: Number.isFinite(1.234567) → true
+// Step 3: Number(1.234567).toFixed(2) → "1.23"
+// Result: "1.23"
+
+// Example with input: "abc"
+// Step 1: Number("abc") → NaN
+// Step 2: Number.isFinite(NaN) → false
+// Step 3: Return '0'
+// Result: "0"
+```
+
+### **Why This Function is Essential in Physics Simulation**
+
+#### **Physics Calculations Can Produce:**
+1. **Very small numbers:** `0.0001234` → `"0.00"`
+2. **Very large numbers:** `1234.56789` → `"1234.57"`
+3. **Invalid values:** `NaN`, `Infinity` → `"0"`
+4. **User input edge cases:** Empty strings, null values
+
+#### **Real Examples from Simulation:**
+```javascript
+// Physics calculations might produce:
+simulation.position = 1.23456789  // → "1.23"
+simulation.velocity = 0.0001234  // → "0.00"
+simulation.time = NaN            // → "0"
+simulation.acceleration = Infinity // → "0"
+```
+
+### **Integration Throughout the Project**
+
+#### **1. Real-time Display Values (Lines 268, 271, 277)**
+```javascript
+// Position display
+x: {formatNumber(simulation.position)} m
+// If simulation.position = 1.234567 → displays "1.23 m"
+
+// Velocity display  
+v: {formatNumber(simulation.velocity)} m/s
+// If simulation.velocity = 0.000123 → displays "0.00 m/s"
+
+// Time display
+{formatNumber(simulation.time)} s
+// If simulation.time = NaN → displays "0 s"
+```
+
+#### **2. Chart Tooltips (Line 156)**
+```javascript
+label: (ctx) => `(${formatNumber(ctx.parsed.x)}, ${formatNumber(ctx.parsed.y)})`
+// Chart hover shows: "(1.23, 0.00)" instead of "(1.234567, 0.000123)"
+```
+
+#### **3. Charts Component (Line 103)**
+```javascript
+const formatNumber = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '0'
+// Same function used in Charts component for consistency
+```
+
+### **Defensive Programming Benefits**
+
+#### **Without formatNumber:**
+```javascript
+// Bad: Raw physics values
+x: {simulation.position} m
+// Displays: "1.23456789 m" (messy)
+
+// Bad: Invalid values
+x: {simulation.position} m  
+// If NaN: displays "NaN m" (confusing)
+```
+
+#### **With formatNumber:**
+```javascript
+// Good: Clean, consistent display
+x: {formatNumber(simulation.position)} m
+// Displays: "1.23 m" (professional)
+
+// Good: Safe handling
+x: {formatNumber(simulation.position)} m
+// If NaN: displays "0 m" (user-friendly)
+```
+
+### **Alternative Approaches Comparison**
+
+#### **formatNumber (Ternary) - Current Approach:**
+```javascript
+const formatNumber = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '0'
+```
+**Pros:** Concise, modern JavaScript, functional style
+**Cons:** Can be harder to read for beginners
+
+#### **formatNumberBasic (If-Else) - Alternative:**
+```javascript
+function formatNumberBasic(n){
+  if(Number.isFinite(Number(n))){
+    return Number(n).toFixed(2);
+  }else{
+    return '0';
+  }
+}
+```
+**Pros:** Very readable, easy debugging, beginner friendly
+**Cons:** More verbose, traditional style
+
+**Both approaches are functionally identical** - choose based on coding style preference.
+
+### **User Experience Impact**
+
+#### **Professional Display:**
+- **Consistent formatting** - All numbers show 2 decimal places
+- **Clean appearance** - No messy long decimals
+- **Error handling** - Invalid values show as "0"
+- **Readable tooltips** - Chart hovers show clean coordinates
+
+#### **Educational Value:**
+- **Physics precision** - 2 decimal places is perfect for learning
+- **Visual clarity** - Students can easily read the values
+- **Professional look** - Feels like a real physics simulation
+
+### **Key Takeaways**
+
+1. **Small but Crucial**: This utility makes the difference between a hobby project and a professional simulation
+2. **Defensive Programming**: Handles edge cases that physics calculations can produce
+3. **User Experience**: Creates clean, consistent, professional-looking displays
+4. **Educational Value**: Makes physics values readable and understandable for students
+5. **Integration**: Works seamlessly with state management, 3D visualization, and data recording
+
+The `formatNumber` function demonstrates how **small utility functions** can have a **big impact** on the overall quality and professionalism of a React application, especially in educational contexts where clarity and consistency are paramount.
