@@ -288,29 +288,11 @@ function Charts({ data, simulation, onSetPlaybackTime }) {
       onMouseLeave={handleMouseUp}
     >
       {/* Position Graph */}
-      <div style={{ height: '200px', marginBottom: '20px', backgroundColor: 'white', padding: '10px', borderRadius: '6px' }}>
+      <div style={{ height: '400px', backgroundColor: 'white', padding: '10px', borderRadius: '6px' }}>
         <Line 
           data={buildChartData('x', '#1976d2')} 
           options={getChartOptions('Position (m)')}
           ref={(ref) => { if (ref) chartRefs.current[0] = ref; }}
-        />
-      </div>
-      
-      {/* Velocity Graph */}
-      <div style={{ height: '200px', marginBottom: '20px', backgroundColor: 'white', padding: '10px', borderRadius: '6px' }}>
-        <Line 
-          data={buildChartData('v', '#d32f2f')} 
-          options={getChartOptions('Velocity (m/s)')}
-          ref={(ref) => { if (ref) chartRefs.current[1] = ref; }}
-        />
-      </div>
-      
-      {/* Acceleration Graph */}
-      <div style={{ height: '200px', backgroundColor: 'white', padding: '10px', borderRadius: '6px' }}>
-        <Line 
-          data={buildChartData('a', '#2e7d32')} 
-          options={getChartOptions('Acceleration (m/s²)')}
-          ref={(ref) => { if (ref) chartRefs.current[2] = ref; }}
         />
       </div>
     </div>
@@ -588,9 +570,6 @@ function App() {
           <div className="value-item v-value">
             v: {formatNumber(simulation.velocity)} m/s
           </div>
-          <div className="value-item a-value">
-            a: {formatNumber(simulation.acceleration)} m/s²
-          </div>
         </div>
         
         {/* Time Display */}
@@ -608,18 +587,6 @@ function App() {
           <div className="inputs-left">
             <h4>Parameters</h4>
             
-            {/* Position Input */}
-            <label className="input-label-left">
-              <span className="position-label">Position (m)</span>
-              <input 
-                type="number" 
-                value={simulation.position}
-                step={0.5} 
-                onChange={(e) => setSimulation(prev => ({ ...prev, position: Number(e.target.value) || 0 }))}
-                className="input-field-left"
-              />
-            </label>
-            
             {/* Velocity Input */}
             <label className="input-label-left">
               <span className="velocity-label">Velocity (m/s)</span>
@@ -628,18 +595,6 @@ function App() {
                 value={simulation.velocity}
                 step={0.5} 
                 onChange={(e) => setSimulation(prev => ({ ...prev, velocity: Number(e.target.value) || 0 }))}
-                className="input-field-left"
-              />
-            </label>
-            
-            {/* Acceleration Input */}
-            <label className="input-label-left">
-              <span className="acceleration-label">Acceleration (m/s²)</span>
-              <input 
-                type="number" 
-                value={simulation.acceleration}
-                step={0.5} 
-                onChange={(e) => setSimulation(prev => ({ ...prev, acceleration: Number(e.target.value) || 0 }))}
                 className="input-field-left"
               />
             </label>
@@ -683,14 +638,6 @@ function App() {
                 className={`btn-left btn-play-pause ${simulation.playing ? 'playing' : ''}`}
               >
                 {simulation.playing ? '❚❚' : '▶'}
-              </button>
-              <button onClick={reset} className="btn-left btn-reset">Reset</button>
-              <button 
-                onClick={clearRecordedData}
-                disabled={data.recordedStates.length === 0}
-                className="btn-left btn-clear"
-              >
-                Clear
               </button>
             </div>
           </div>
