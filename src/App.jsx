@@ -9,17 +9,13 @@ import {
   LineElement,
   Tooltip,
 } from 'chart.js'
-import annotationPlugin from 'chartjs-plugin-annotation'
-import zoomPlugin from 'chartjs-plugin-zoom'
 
 // Register Chart.js plugins
 ChartJS.register(
   LinearScale,
   PointElement,
   LineElement,
-  Tooltip,
-  annotationPlugin,
-  zoomPlugin
+  Tooltip
 )
 
 /**
@@ -80,28 +76,11 @@ function Simulation3D({ simulation, onStep }) {
       >
         <ambientLight intensity={1} />
         
-        {/* Ground with ruler markings */}
-        <group>
-          {/* Main ground */}
-          <mesh position={[0, -0.6, 0]}>
-            <planeGeometry args={[50, 0.1]} />
-            <meshBasicMaterial color="skyblue" />
-          </mesh>
-          
-          {/* Ruler markings - simplified */}
-          {Array.from({ length: 21 }, (_, i) => i - 10).map(i => (
-            i % 2 === 0 && (
-              <sprite key={`marker-${i}`} position={[i, -0.45 + 0.15, 0]} scale={[0.02, 0.3, 1]}>
-                <spriteMaterial color="#2d5016" />
-              </sprite>
-            )
-          ))}
-          
-          {/* Center line (0 meter marker) */}
-          <sprite position={[0, -0.4, 0]} scale={[0.03, 0.4, 1]}>
-            <spriteMaterial color="#ff4444" />
-          </sprite>
-        </group>
+        {/* Simple ground */}
+        <mesh position={[0, -0.6, 0]}>
+          <planeGeometry args={[50, 0.1]} />
+          <meshBasicMaterial color="skyblue" />
+        </mesh>
         
         {/* Orange moving sprite */}
         <sprite position={[simulation.position, 0, 0]} scale={[0.8, 1.2, 1]}>
@@ -109,40 +88,6 @@ function Simulation3D({ simulation, onStep }) {
         </sprite>
       </Canvas>
       
-      {/* Simple HTML text overlays for ruler labels */}
-      <div style={{
-        position: 'absolute',
-        bottom: '10px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        color: '#ff4444',
-        fontSize: '12px',
-        fontWeight: 'bold',
-        pointerEvents: 'none'
-      }}>
-        0 meters
-      </div>
-      
-      <div style={{
-        position: 'absolute',
-        bottom: '10px',
-        left: '25%',
-        color: '#2d5016',
-        fontSize: '10px',
-        pointerEvents: 'none'
-      }}>
-        -10
-      </div>
-      <div style={{
-        position: 'absolute',
-        bottom: '10px',
-        left: '75%',
-        color: '#2d5016',
-        fontSize: '10px',
-        pointerEvents: 'none'
-      }}>
-        10
-      </div>
     </div>
   )
 }
@@ -152,8 +97,6 @@ function Simulation3D({ simulation, onStep }) {
  * Combines all chart logic into one simple component
  */
 function Charts({ data, simulation }) {
-  // State for drag functionality
-  const [isDragging, setIsDragging] = useState(false)
   const chartRefs = useRef([])
 
   // Simple number formatting
@@ -212,28 +155,6 @@ function Charts({ data, simulation }) {
             title: () => '',
             label: (ctx) => `(${formatNumber(ctx.parsed.x)}, ${formatNumber(ctx.parsed.y)})`
           }
-        },
-        zoom: {
-          limits: { x: { min: 0, max: maxTime } },
-          zoom: { wheel: { enabled: true }, mode: 'x' },
-          pan: { enabled: true, mode: 'x', limits: { x: { min: 0, max: maxTime } } }
-        },
-        annotation: {
-          annotations: {
-            verticalLine: {
-              type: 'line',
-              xMin: simulation.time,
-              xMax: simulation.time,
-              borderColor: 'rgba(124, 124, 124, 0.6)',
-              borderWidth: 6,
-              borderDash: [8, 2],
-              label: {
-                content: `Time: ${formatNumber(simulation.time)}s`,
-                enabled: true,
-                position: 'top'
-              }
-            }
-          }
         }
       },
     }
@@ -264,7 +185,7 @@ function App() {
   // SIMPLIFIED STATE MANAGEMENT - Grouped related states
   // ============================================================================
   
-  // Core simulation state - grouped together
+  // Core simulation state - simplified
   const [simulation, setSimulation] = useState({
     position: 0,        // Current position (meters)
     velocity: 0,        // Current velocity (m/s)
@@ -285,25 +206,11 @@ function App() {
   // Simple number formatting
   const formatNumber = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '0'
   
-  // Format number without trailing zeros
-  const formatTime = (n) => {
-    const num = Number(n)
-    if (!Number.isFinite(num) || isNaN(num)) return '0'
-    const s = num.toFixed(2)
-    if (s.endsWith('.00')) return s.slice(0, -3)
-    if (s.endsWith('0')) return s.slice(0, -1)
-    return s
-  }
 
   // ============================================================================
   // SIMPLIFIED CONTROL FUNCTIONS
   // ============================================================================
   
-  // Reset everything to initial state
-  const reset = () => {
-    setSimulation({ position: 0, velocity: 0, acceleration: 0, time: 0, playing: false })
-    setData({ liveHistory: [{ t: 0, x: 0, v: 0, a: 0 }] })
-  }
 
   // Toggle play/pause
   const togglePlayPause = () => {
@@ -367,7 +274,7 @@ function App() {
         
         {/* Time Display */}
         <div className="time-overlay-right">
-          {formatTime(simulation.time)} s
+          {formatNumber(simulation.time)} s
         </div>
       </div>
       
