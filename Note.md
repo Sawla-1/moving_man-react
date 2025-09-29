@@ -1271,3 +1271,73 @@ By the end of this session, understanding was achieved for:
 - Sprites provide 2D images in 3D space
 
 This comprehensive learning session demonstrates how **systematic breakdown** and **practical examples** can make complex code understandable and manageable for learners at any level.
+
+---
+
+## 🔧 **Recent Learning Session: Understanding `raf` Variable**
+
+### **What is `raf`?**
+The `raf` variable in the animation loop is a **regular JavaScript variable** (not a React ref) that stores the **request ID** returned by `requestAnimationFrame()`.
+
+### **What does it store?**
+```javascript
+let raf  // Stores a numeric ID like: 1234, 5678, 9012, etc.
+raf = requestAnimationFrame(loop)  // Gets assigned the request ID
+```
+
+### **Why is it needed?**
+- **Memory leak prevention**: Without storing the ID, animation loops continue running even after component unmounts
+- **Proper cleanup**: The stored ID is used in `cancelAnimationFrame(raf)` to stop the specific animation frame
+- **Performance**: Prevents unnecessary CPU usage from abandoned animation loops
+
+### **How it works in the code:**
+```javascript
+// Lines 48-67 in App.jsx
+let raf  // Declare variable to store request ID
+const FIXED_DT = 1 / 24
+let accumulator = 0
+
+function loop(now) {
+  // ... animation logic ...
+  raf = requestAnimationFrame(loop)  // Schedule next frame, store new ID
+}
+raf = requestAnimationFrame(loop)    // Start animation, store initial ID
+return () => cancelAnimationFrame(raf)  // Cleanup: cancel using stored ID
+```
+
+### **Key Points:**
+- `raf` is **NOT a React ref** - it's just a regular variable
+- `last` (line 44) **IS a React ref** created with `useRef()`
+- Each `requestAnimationFrame()` call returns a unique numeric ID
+- You must store and use the exact same ID to cancel the frame
+- This is a **React best practice** for any continuous process that needs cleanup
+
+### **Summary:**
+- **`raf`** stores a **number** (like 1234) - the request ID
+- **`last`** stores a **React ref object** with a `.current` property
+- The request ID is needed to cancel the specific animation frame
+- Without storing it, you can't properly clean up the animation loop
+
+### **The Problem Without `raf`:**
+```javascript
+// ❌ BAD - No cleanup
+useEffect(() => {
+  function loop() {
+    // ... animation work ...
+    requestAnimationFrame(loop)  // No ID stored!
+  }
+  requestAnimationFrame(loop)
+  // No cleanup function - memory leak!
+}, [])
+
+// ✅ GOOD - Proper cleanup
+useEffect(() => {
+  let raf
+  function loop() {
+    // ... animation work ...
+    raf = requestAnimationFrame(loop)  // Store ID
+  }
+  raf = requestAnimationFrame(loop)    // Store initial ID
+  return () => cancelAnimationFrame(raf)  // Cleanup with stored ID
+}, [])
+```
