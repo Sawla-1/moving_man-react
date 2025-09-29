@@ -231,13 +231,12 @@ function App() {
     const newTime = simulation.time + deltaTime
     
     // Update simulation state
-    setSimulation({
+    setSimulation(prev => ({
+      ...prev,
       position: newPosition,
       velocity: newVelocity,
-      time: newTime,
-      playing: simulation.playing,
-      acceleration: simulation.acceleration
-    })
+      time: newTime
+    }))
     
     // Update live history for graphs
     setData(prev => ({
