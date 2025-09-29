@@ -294,7 +294,7 @@ function App() {
                 type="number" 
                 value={simulation.velocity}
                 step={0.5} 
-                onChange={(e) => setSimulation(prev => ({ ...prev, velocity: Number(e.target.value) || 0 }))}
+                onChange={(e) => setSimulation(prev => ({ ...prev, velocity: Number(e.target.value) || "" }))}
                 className="input-field-left"
               />
             </label>
